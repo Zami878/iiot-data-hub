@@ -20,6 +20,7 @@ from device_layer.adapters.mqtt import MqttAdapter
 from device_layer.adapters.opcua import OpcUaAdapter
 from device_layer.config import Settings
 from device_layer.registry import load_registry
+from device_layer.republisher import Republisher
 from iiot_common.reading import Reading
 from iiot_common.storage import InfluxStore
 from iiot_common.writer import BufferedWriter
@@ -27,9 +28,12 @@ from iiot_common.writer import BufferedWriter
 log = logging.getLogger("device_layer")
 
 
-async def consume(adapter: Adapter, writer: BufferedWriter[Reading]) -> None:
+async def consume(
+    adapter: Adapter, writer: BufferedWriter[Reading], republisher: Republisher
+) -> None:
     async for batch in adapter.readings():
-        writer.add(batch)
+        writer.add(batch)  # store everything (raw history)
+        republisher.offer(batch)  # and feed the live analytics
 
 
 async def flush_periodically(writer: BufferedWriter[Reading], interval_s: float) -> None:
@@ -52,6 +56,12 @@ def create_app(settings: Settings) -> FastAPI:
         settings.mqtt_username,
         settings.mqtt_password.get_secret_value(),
     )
+    republisher = Republisher(
+        settings.mqtt_host,
+        settings.mqtt_port,
+        settings.mqtt_username,
+        settings.mqtt_password.get_secret_value(),
+    )
     modbus = ModbusAdapter(registry.modbus())
     opcua = OpcUaAdapter(registry.opcua())
     adapters: list[Adapter] = [mqtt]
@@ -63,8 +73,10 @@ def create_app(settings: Settings) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [
-            asyncio.create_task(consume(a, writer), name=f"consume-{a.name}") for a in adapters
+            asyncio.create_task(consume(a, writer, republisher), name=f"consume-{a.name}")
+            for a in adapters
         ]
+        tasks.append(asyncio.create_task(republisher.run(), name="republish"))
         tasks.append(
             asyncio.create_task(flush_periodically(writer, settings.flush_interval_s), name="flush")
         )
@@ -91,6 +103,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/readyz")
     async def readyz(response: Response) -> dict[str, bool]:
         checks = {f"{a.name}_connected": a.connected for a in adapters}
+        checks["publisher_connected"] = republisher.connected
         checks["database_reachable"] = await store.ping()
         if not all(checks.values()):
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
@@ -103,6 +116,8 @@ def create_app(settings: Settings) -> FastAPI:
             "pending": writer.pending,
             "dropped": writer.dropped,
             "rejected": mqtt.rejected,
+            "republished_batches": republisher.published,
+            "republish_dropped": republisher.dropped,
             "modbus_poll_errors": modbus.poll_errors,
             "last_write_ok": writer.last_write_ok,
             "devices_online": modbus.device_status() | opcua.device_status(),
