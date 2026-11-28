@@ -1,5 +1,8 @@
 # Architecture Decision Records
 
+> **⭐ Start with [ADR-008: Build a complete prototype](008-prototype-scope.md).** It sets the scope
+> every other decision works within.
+
 An ADR records one significant design decision: the context, the options we weighed,
 what we chose, and when we would revisit it. ADRs are never edited after acceptance
 except to change their status; a changed decision gets a new ADR that supersedes the old one.
