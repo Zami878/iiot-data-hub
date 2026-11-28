@@ -5,17 +5,22 @@ protocols, an edge layer collects and normalises their data, and analytics (pred
 agentic AI, vision) build on top. All data is **simulated**. Scope and limits are in
 [ADR-008](docs/adr/008-prototype-scope.md); progress is in [docs/STATUS.md](docs/STATUS.md).
 
-**Current milestone: M1 (industrial protocols).** Three simulated motors, each speaking a different
-protocol, are collected by the edge Device Layer, stored in InfluxDB and shown live in the browser.
-Faults can be injected on demand.
+**Current milestone: M2 (predictive analytics) done.** Three simulated motors speak MQTT, Modbus TCP
+and OPC UA; the edge Device Layer collects them; a feature service and an ML service turn the
+data into fault diagnoses, severity, time to failure and health scores with explanations; a
+React dashboard shows it live in light and dark mode.
 
 ```
 simulator ─ motor-1 ─MQTT──────► mosquitto ─┐
-          ─ motor-2 ─Modbus TCP (polled) ───┼─► device-layer ──► influxdb ◄── api-gateway ◄── browser
-          ─ motor-3 ─OPC UA (subscribed) ───┘   (adapters, registry,         (REST + page)
-  ▲                                              validate, buffer)
-  └── fault-injection API (make fault)
+          ─ motor-2 ─Modbus TCP ────────────┼─► device-layer ─► readings ─► feature-service ─► ml-service
+          ─ motor-3 ─OPC UA ────────────────┘       │              (MQTT)        │  (MQTT)        │
+  ▲                                                 ▼                            ▼                ▼
+  └── fault-injection API (make fault)          InfluxDB ◄──────────────────────┴────────────────┘
+                                                    ▲
+                                    api-gateway ────┘ ◄── dashboard (React, nginx) ◄── browser
 ```
+
+![Dashboard, light mode](docs/design/screenshots/dashboard-light-desktop.png)
 
 ## Quickstart
 
@@ -25,9 +30,9 @@ Requirements: Docker with Compose v2, GNU Make, Python 3, and [uv](https://docs.
 make up        # generates local secrets, builds images, starts everything, waits until healthy
 ```
 
-Then open <http://127.0.0.1:8000> for live values, or <http://127.0.0.1:8000/docs> for the API.
+Then open the dashboard at <http://127.0.0.1:8080>, or the API docs at <http://127.0.0.1:8000/docs>.
 
-Watch a motor degrade (on the page, vibration climbs over two minutes):
+Watch a motor degrade and the model diagnose it (vibration climbs over two minutes):
 
 ```sh
 make fault MOTOR=motor-2 FAULT=bearing_wear RAMP=120   # also: overheating, imbalance, electrical
@@ -44,7 +49,10 @@ make down               # stop (keeps data);  make clean  also deletes data
 
 ```sh
 make sync      # install all Python dependencies from uv.lock
-make check     # lint + type check + unit tests (what CI runs first)
+make check     # Python: lint + type check + unit and contract tests
+make ui-check  # dashboard: lint + type check + tests + build
+make ui-dev    # dashboard with hot reload on http://127.0.0.1:5173 (needs make up)
+make train     # retrain the ML models from simulated run-to-failure episodes
 uv run pre-commit install   # run the fast checks before every commit
 make help      # list all targets
 ```
@@ -54,9 +62,13 @@ make help      # list all targets
 | `libs/common` | Canonical reading schema, InfluxDB access, JSON logging |
 | `services/simulator` | Motor physics + faults; serves MQTT, Modbus TCP and OPC UA; fault API |
 | `services/device-layer` | Edge layer: MQTT/Modbus/OPC UA adapters, device registry, buffered writes |
-| `services/api-gateway` | REST API and the M0 web page |
+| `services/feature-service` | 60 s window features from readings (MQTT in, MQTT out) |
+| `services/ml-service` | Anomaly, fault class, severity, RUL, health score, SHAP factors |
+| `services/api-gateway` | REST API for the dashboard (and the agent, M3) |
+| `frontend/` | React dashboard (ADR-012) |
+| `ml/` | Training pipeline and versioned models with model cards |
 | `contracts/` | JSON Schemas generated from the code (`make contracts`) |
-| `deploy/` | Dockerfile, Compose stack, Mosquitto config, device registry |
+| `deploy/` | Dockerfile, Compose stack, Mosquitto config, device registry (the plant's motor list) |
 | `tests/contract` | Simulator ↔ Device Layer agreement for every protocol |
 | `tests/integration` | End-to-end checks against the running stack |
 | `docs/adr/` | Architecture decisions: start with ADR-008 |
@@ -66,7 +78,7 @@ make help      # list all targets
 - Every clone generates its own random MQTT passwords and InfluxDB token (`make env`) into
   `.env` and `secrets/`, both gitignored. Nothing secret is committed.
 - The broker rejects anonymous clients; each service has its own login and topic permissions.
-- Only the API (8000), Device Layer stats (8001), simulator control API (8002, token required) and
-  broker (1883) are published, on 127.0.0.1 only. Modbus and OPC UA stay on the internal network.
+- Published on 127.0.0.1 only: dashboard (8080), API (8000), service stats (8001–8004; the
+  simulator's fault API needs a token) and the broker (1883). Modbus and OPC UA stay on the internal network.
 - Containers run as non-root, with read-only filesystems and no Linux capabilities.
 - Not yet: TLS, OPC UA certificate security and API login (see ADR-008 and ADR-009).
