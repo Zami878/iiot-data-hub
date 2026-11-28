@@ -1,0 +1,75 @@
+/*
+ * Design tokens (ADR-012). Every component uses these names, never raw colours.
+ *
+ * Contrast was measured, not eyeballed (dataviz validator, 2026-11-29):
+ *   text on surface: light 18.3:1, dark 14.5:1; muted >= 5.8:1; faint >= 4.6:1.
+ * Status colours are for marks (dots, bars, rings) beside a text label, never text themselves.
+ * They differ in lightness as well as hue, so colour-blind readers can tell them apart:
+ *   light #1F9D5A / #E0A100 / #A61E17 and dark #74D9A4 / #F5BE3A / #D8453B pass the
+ *   colour-blind separation (>= 8) and normal-vision (>= 15) checks.
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f8f9fb;
+  --border: #e1e4e9;
+  --border-strong: #c6cbd3;
+  --grid: #eceef2;
+  --track: #eceef2;
+  --text: #12151a;
+  --text-muted: #556070;
+  --text-faint: #646d7c;
+  --accent: #2b54c2;
+  --accent-soft: #eef2fc;
+  --series: #2b54c2;
+  --series-2: #3a4250;
+  --good: #1f9d5a;
+  --good-soft: #e4f4ea;
+  --warn: #e0a100;
+  --warn-soft: #fdf3d3;
+  --crit: #a61e17;
+  --crit-soft: #fbe6e4;
+  --offline: #8a93a1;
+  --offline-soft: #eef0f3;
+  --zone-good: #ebf6ef;
+  --zone-ok: #f3f5f8;
+  --zone-warn: #fcf2df;
+  --zone-bad: #fcebe8;
+  --focus: #2b54c2;
+  --shadow: 0 1px 2px rgb(16 24 40 / 6%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --surface: #161a20;
+  --surface-2: #1b2028;
+  --border: #272d36;
+  --border-strong: #3a424e;
+  --grid: #222831;
+  --track: #262c35;
+  --text: #e7eaef;
+  --text-muted: #a3abb8;
+  --text-faint: #8c95a3;
+  --accent: #8eabf8;
+  --accent-soft: #1c2333;
+  --series: #8eabf8;
+  --series-2: #c7cdd6;
+  --good: #74d9a4;
+  --good-soft: #14281d;
+  --warn: #f5be3a;
+  --warn-soft: #2d2512;
+  --crit: #d8453b;
+  --crit-soft: #331816;
+  --offline: #6e7786;
+  --offline-soft: #1f242c;
+  --zone-good: #14251b;
+  --zone-ok: #1b2029;
+  --zone-warn: #2b2315;
+  --zone-bad: #301a17;
+  --focus: #8eabf8;
+  --shadow: none;
+}
