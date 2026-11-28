@@ -1,0 +1,28 @@
+[project]
+name = "agent"
+version = "0.1.0"
+description = "Maintenance assistant: Claude + MCP plant tools, bounded and audited (ADR-013)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "anthropic==2.14.0",      # official Claude SDK (Apache-2.0), pinned exactly
+    "fastapi>=0.120",
+    "mcp==2.3.0",             # MCP client for our plant tools (MIT)
+    "mcp-server",             # shares the tool permission table (PERMISSIONS)
+    "pydantic-settings>=2.11",
+    "uvicorn>=0.38",
+]
+
+[project.scripts]
+agent = "agent.__main__:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+mcp-server = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "agent"

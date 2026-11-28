@@ -1,0 +1,139 @@
+"""Agent service: POST /chat runs one bounded, audited conversation turn (ADR-013)."""
+
+import logging
+import time
+import uuid
+from typing import Annotated, Literal
+
+import anthropic
+from fastapi import FastAPI, HTTPException, Response, status
+from pydantic import BaseModel, Field, StringConstraints
+
+from agent import audit
+from agent.claude import ClaudeClient
+from agent.config import Settings
+from agent.loop import ChatResult, LoopConfig, ModelClient, ToolExecutor, run_chat
+from agent.mcp_tools import McpTools
+from agent.policy import MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS, RateLimiter, allowed_tools
+from mcp_server.tools import PERMISSIONS
+
+log = logging.getLogger("agent")
+
+Text = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_CHARS)
+]
+
+
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: Annotated[str, StringConstraints(max_length=8000)]
+
+
+class ChatRequest(BaseModel):
+    message: Text
+    history: list[Turn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+
+
+class ToolCallView(BaseModel):
+    name: str
+    input: dict[str, object]
+    ok: bool
+    ms: int
+
+
+class ChatResponse(BaseModel):
+    request_id: str
+    answer: str
+    tool_calls: list[ToolCallView]
+    model: str
+    stop_reason: str
+
+
+def create_app(
+    settings: Settings, llm: ModelClient | None = None, tools: ToolExecutor | None = None
+) -> FastAPI:
+    if llm is None and settings.anthropic_api_key is not None:
+        llm = ClaudeClient(settings.anthropic_api_key.get_secret_value())
+    executor: ToolExecutor = tools or McpTools(
+        settings.mcp_url, settings.mcp_token.get_secret_value()
+    )
+    allowed = allowed_tools(PERMISSIONS, settings.allowed_permissions)
+    limiter = RateLimiter(settings.max_chats_per_minute)
+    loop_config = LoopConfig(
+        settings.model, settings.effort, settings.max_tokens, settings.max_tool_rounds
+    )
+
+    app = FastAPI(title="Maintenance assistant")
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    async def readyz(response: Response) -> dict[str, bool]:
+        reachable = await executor.reachable() if isinstance(executor, McpTools) else True
+        if not reachable:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"tools_reachable": reachable, "llm_configured": llm is not None}
+
+    @app.post("/chat")
+    async def chat(request: ChatRequest) -> ChatResponse:
+        request_id = uuid.uuid4().hex[:12]
+        started = time.perf_counter()
+
+        def finish(outcome: str, result: ChatResult | None = None) -> None:
+            entry = audit.record(
+                request_id,
+                request.message,
+                result,
+                outcome,
+                int((time.perf_counter() - started) * 1000),
+            )
+            audit.write(entry, settings.audit_path)
+
+        if llm is None:
+            finish("not_configured")
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "The assistant is not configured (no ANTHROPIC_API_KEY).",
+            )
+        if not limiter.allow():
+            finish("rate_limited")
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions; please wait a minute."
+            )
+        try:
+            result = await run_chat(
+                llm,
+                executor,
+                allowed,
+                loop_config,
+                [t.model_dump() for t in request.history],
+                request.message,
+            )
+        except anthropic.APIStatusError as exc:
+            log.warning(
+                "model call failed", extra={"status": exc.status_code, "request_id": request_id}
+            )
+            finish(f"model_error_{exc.status_code}")
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
+            ) from exc
+        except anthropic.APIConnectionError as exc:
+            finish("model_unreachable")
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "The language model could not be reached."
+            ) from exc
+        finish("answered", result)
+        return ChatResponse(
+            request_id=request_id,
+            answer=result.answer,
+            tool_calls=[
+                ToolCallView(name=c.name, input=c.input, ok=c.ok, ms=c.ms)
+                for c in result.tool_calls
+            ],
+            model=result.model,
+            stop_reason=result.stop_reason,
+        )
+
+    return app
