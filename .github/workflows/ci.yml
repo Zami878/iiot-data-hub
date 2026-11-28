@@ -33,3 +33,49 @@ jobs:
         run: make typecheck
       - name: Unit tests
         run: make test
+
+  stack:
+    name: compose stack, integration tests, image scan
+    runs-on: ubuntu-latest
+    needs: checks
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install dependencies from the lock file
+        run: make sync
+      - name: Start the stack (generates throwaway secrets for this run)
+        run: make up
+      - name: Integration tests
+        run: make test-integration
+      - name: Service logs (on failure)
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml --env-file .env logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: make clean
+      # Scan our three images for known vulnerabilities that already have a fix available.
+      - name: Scan simulator image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: iiot/simulator:dev
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan device-layer image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: iiot/device-layer:dev
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan api-gateway image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: iiot/api-gateway:dev
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
