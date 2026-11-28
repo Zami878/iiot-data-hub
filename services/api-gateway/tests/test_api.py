@@ -68,6 +68,7 @@ def test_latest_returns_values_and_marks_old_ones_stale(
     assert values["load"]["quality"] == "good"
     assert values["temperature"]["quality"] == "stale"
     assert values["temperature"]["age_s"] >= 30
+    assert values["load"]["source_protocol"] == "mqtt"
 
 
 def test_unknown_motor_is_404(client: TestClient) -> None:

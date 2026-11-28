@@ -2,6 +2,7 @@
 // Values are inserted with textContent (never innerHTML), so data can't inject HTML.
 "use strict";
 
+const PROTOCOLS = { mqtt: "MQTT", modbus: "Modbus TCP", opcua: "OPC UA" };
 const LABELS = { temperature: "Temperature", vibration: "Vibration", current: "Current", speed: "Speed", load: "Load" };
 
 function el(tag, attrs = {}, text = "") {
@@ -14,6 +15,8 @@ function el(tag, attrs = {}, text = "") {
 function renderCard(data) {
   const card = el("section", { class: "card" });
   card.append(el("h2", {}, data.device_id));
+  const protocol = data.values[0]?.source_protocol;
+  if (protocol) card.append(el("p", { class: "protocol" }, `via ${PROTOCOLS[protocol] ?? protocol}`));
   const table = el("table");
   for (const v of data.values) {
     const row = el("tr", { title: `${v.quality}, ${v.age_s}s old` });
