@@ -15,5 +15,14 @@ for (const theme of ["light", "dark"]) {
     await page.close();
   }
 }
+// The assistant view (shows the "not configured" hint when no API key is set)
+for (const theme of ["light", "dark"]) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+  await page.goto(`${url}/#assistant`);
+  await page.getByRole("button", { name: /current status of Motor 3/ }).click();
+  await page.waitForTimeout(theme === "light" ? 8000 : 1500);
+  await page.screenshot({ path: `${out}/assistant-${theme}-desktop.png`, fullPage: true });
+  await page.close();
+}
 await browser.close();
 console.log(`saved to ${out}`);

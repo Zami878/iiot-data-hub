@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="API_")
 
     registry_path: Path | None = None  # the plant's device list; None = list whatever reports
+    agent_url: str = "http://localhost:8005"  # the assistant (ADR-013)
     influx_url: str = "http://localhost:8181"
     influx_token: SecretStr
     influx_database: str = "iiot"

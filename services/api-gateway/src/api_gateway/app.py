@@ -13,8 +13,10 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+import httpx
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi import Path as PathParam
+from fastapi.responses import JSONResponse
 
 from api_gateway.config import Settings
 from api_gateway.models import (
@@ -103,6 +105,11 @@ def to_prediction(row: Row) -> PredictionView:
     )
 
 
+def get_agent(request: Request) -> httpx.AsyncClient:
+    agent: httpx.AsyncClient = request.app.state.agent
+    return agent
+
+
 def get_store(request: Request) -> ReadingQueries:
     store: ReadingQueries = request.app.state.store
     return store
@@ -132,8 +139,13 @@ def create_app(settings: Settings) -> FastAPI:
             settings.influx_url, settings.influx_token.get_secret_value(), settings.influx_database
         )
         app.state.store = store
+        # The assistant can take a while (several model and tool calls): generous read timeout.
+        app.state.agent = httpx.AsyncClient(
+            base_url=settings.agent_url, timeout=httpx.Timeout(120, connect=5)
+        )
         yield
         await store.close()
+        await app.state.agent.aclose()
 
     app = FastAPI(title="IIoT Data Hub API", version="0.2.0", lifespan=lifespan)
 
@@ -223,5 +235,22 @@ def create_app(settings: Settings) -> FastAPI:
                 for d, rows, p in zip(devices, readings, predictions, strict=True)
             ]
         )
+
+    @app.post("/api/v1/agent/chat", tags=["assistant"])
+    async def agent_chat(
+        agent: Annotated[httpx.AsyncClient, Depends(get_agent)],
+        body: Annotated[
+            dict[str, Any], Body(examples=[{"message": "What is the status of Motor 3?"}])
+        ],
+    ) -> JSONResponse:
+        """Ask the maintenance assistant. Limits and audit are enforced by the agent service."""
+        try:
+            response = await agent.post("/chat", json=body)
+        except httpx.HTTPError as exc:
+            log.warning("assistant unreachable", extra={"error": repr(exc)})
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "The assistant is not reachable."
+            ) from exc
+        return JSONResponse(status_code=response.status_code, content=response.json())
 
     return app

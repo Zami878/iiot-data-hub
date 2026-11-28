@@ -5,7 +5,7 @@ name = "iiot-data-hub"
 version = "0.1.0"
 description = "IIoT Data Hub prototype (workspace root, not a package)"
 requires-python = ">=3.14,<3.15"
-dependencies = ["iiot-common", "simulator", "device-layer", "api-gateway", "feature-service", "ml-service", "ml-training"]
+dependencies = ["iiot-common", "simulator", "device-layer", "api-gateway", "feature-service", "ml-service", "ml-training", "mcp-server", "agent"]
 
 [dependency-groups]
 dev = [
@@ -28,9 +28,11 @@ api-gateway = { workspace = true }
 feature-service = { workspace = true }
 ml-service = { workspace = true }
 ml-training = { workspace = true }
+mcp-server = { workspace = true }
+agent = { workspace = true }
 
 [tool.uv.workspace]
-members = ["libs/*", "services/simulator", "services/device-layer", "services/api-gateway", "services/feature-service", "services/ml-service", "ml"]
+members = ["libs/*", "services/simulator", "services/device-layer", "services/api-gateway", "services/feature-service", "services/ml-service", "services/mcp-server", "services/agent", "ml"]
 
 [tool.ruff]
 line-length = 100
@@ -41,7 +43,7 @@ target-version = "py314"
 select = ["E", "F", "I", "B", "UP", "S", "N", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway", "feature_service", "ml_service", "ml_training"]
+known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway", "feature_service", "ml_service", "ml_training", "mcp_server", "agent"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, dummy secrets, non-crypto random
@@ -51,7 +53,7 @@ known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway", 
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["libs/common/src", "services/simulator/src", "services/device-layer/src", "services/api-gateway/src", "services/feature-service/src", "services/ml-service/src", "ml/src"]
+mypy_path = ["libs/common/src", "services/simulator/src", "services/device-layer/src", "services/api-gateway/src", "services/feature-service/src", "services/ml-service/src", "services/mcp-server/src", "services/agent/src", "ml/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -62,5 +64,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["integration: needs the running Compose stack (make up)"]
-addopts = "-m 'not integration' --import-mode=importlib"
+markers = [
+    "integration: needs the running Compose stack (make up)",
+    "llm_eval: calls the real LLM through the running stack; costs money (make eval-llm)",
+]
+addopts = "-m 'not integration and not llm_eval' --import-mode=importlib"
