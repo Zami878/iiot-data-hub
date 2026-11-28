@@ -82,7 +82,7 @@ def test_services_are_ready() -> None:
 def test_simulated_motors_appear_with_fresh_values() -> None:
     motors = eventually(
         lambda: {"motor-1", "motor-2", "motor-3"} <= set(get("/api/v1/motors").json()["motors"])
-    )
+    )  # the registry lists them; the loop below checks that their data is fresh
     assert motors
     for motor in ("motor-1", "motor-2", "motor-3"):
         values = get(f"/api/v1/motors/{motor}/latest").json()["values"]
@@ -188,9 +188,9 @@ def test_injected_bearing_wear_is_diagnosed_by_the_live_model() -> None:
 
 def test_overview_has_values_and_predictions() -> None:
     motors = get("/api/v1/overview").json()["motors"]
-    assert {m["device_id"] for m in motors} >= {"motor-1", "motor-2", "motor-3"}
-    real = [m for m in motors if m["device_id"].startswith("motor-")]
-    assert all(m["values"] for m in real)
+    # exactly the registered plant motors: test devices never appear on the dashboard
+    assert [m["device_id"] for m in motors] == ["motor-1", "motor-2", "motor-3"]
+    assert all(m["values"] for m in motors)
 
 
 def test_fault_api_requires_the_token() -> None:
