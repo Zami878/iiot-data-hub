@@ -40,7 +40,7 @@ select = ["E", "F", "I", "B", "UP", "S", "N", "RUF"]
 known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S311"]  # assert and non-crypto random are fine in tests
+"**/tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, dummy secrets, non-crypto random
 "tests/**" = ["S101"]
 
 [tool.mypy]
