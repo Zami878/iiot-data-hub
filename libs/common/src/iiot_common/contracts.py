@@ -12,12 +12,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
+from iiot_common.messages import FeatureVector, Prediction, ReadingBatch
 from iiot_common.reading import Reading
 
-CONTRACTS: dict[str, type[Reading]] = {"reading.v1.schema.json": Reading}
+CONTRACTS: dict[str, type[BaseModel]] = {
+    "reading.v1.schema.json": Reading,
+    "reading-batch.v1.schema.json": ReadingBatch,
+    "feature-vector.v1.schema.json": FeatureVector,
+    "prediction.v1.schema.json": Prediction,
+}
 
 
-def render(model: type[Reading]) -> str:
+def render(model: type[BaseModel]) -> str:
     schema: dict[str, Any] = model.model_json_schema()
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     return json.dumps(schema, indent=2, sort_keys=True) + "\n"
