@@ -23,6 +23,7 @@ pytestmark = pytest.mark.integration
 
 API = "http://127.0.0.1:8000"
 DEVICE_LAYER = "http://127.0.0.1:8001"
+SIMULATOR = "http://127.0.0.1:8002"
 BROKER = ("127.0.0.1", 1883)
 METRICS = {"temperature", "vibration", "current", "speed", "load"}
 
@@ -68,7 +69,9 @@ async def publish(username: str, password: str, topic: str, payload: bytes) -> N
 def test_services_are_ready() -> None:
     assert httpx.get(API + "/readyz", timeout=5).json() == {"database_reachable": True}
     assert httpx.get(DEVICE_LAYER + "/readyz", timeout=5).json() == {
-        "broker_connected": True,
+        "mqtt_connected": True,
+        "modbus_connected": True,
+        "opcua_connected": True,
         "database_reachable": True,
     }
 
@@ -83,6 +86,40 @@ def test_simulated_motors_appear_with_fresh_values() -> None:
         assert {v["metric"] for v in values} == METRICS
         assert all(v["age_s"] < 5 for v in values), values
         assert all(v["quality"] == "good" for v in values)
+
+
+def test_each_motor_arrives_through_its_own_protocol() -> None:
+    expected = {"motor-1": "mqtt", "motor-2": "modbus", "motor-3": "opcua"}
+    for motor, protocol in expected.items():
+        values = eventually(lambda m=motor: get(f"/api/v1/motors/{m}/latest").json()["values"])
+        assert {v["source_protocol"] for v in values} == {protocol}, motor
+    stats = httpx.get(DEVICE_LAYER + "/stats", timeout=5).json()
+    assert stats["devices_online"] == {"motor-2": True, "motor-3": True}
+
+
+def vibration(motor: str) -> float:
+    values = get(f"/api/v1/motors/{motor}/latest").json()["values"]
+    return float(next(v["value"] for v in values if v["metric"] == "vibration"))
+
+
+def test_fault_injection_reaches_the_api_through_modbus() -> None:
+    """Inject bearing wear on the Modbus motor; vibration must enter the ISO 10816 damage zone."""
+    auth = {"Authorization": f"Bearer {os.environ['SIM_CONTROL_TOKEN']}"}
+    fault = {"device_id": "motor-2", "type": "bearing_wear", "severity": 1.0, "ramp_s": 0}
+    try:
+        response = httpx.post(SIMULATOR + "/faults", json=fault, headers=auth, timeout=5)
+        assert response.status_code == 201, response.text
+        eventually(lambda: vibration("motor-2") > 7.1, timeout_s=15)
+    finally:
+        httpx.delete(SIMULATOR + "/faults/motor-2", headers=auth, timeout=5)
+    eventually(lambda: vibration("motor-2") < 2.8, timeout_s=15)
+
+
+def test_fault_api_requires_the_token() -> None:
+    fault = {"device_id": "motor-2", "type": "overheating", "severity": 1.0, "ramp_s": 0}
+    assert httpx.post(SIMULATOR + "/faults", json=fault, timeout=5).status_code == 401
+    wrong = {"Authorization": "Bearer wrong"}
+    assert httpx.delete(SIMULATOR + "/faults/motor-2", headers=wrong, timeout=5).status_code == 401
 
 
 def test_a_published_value_round_trips_to_the_api() -> None:
@@ -100,7 +137,7 @@ def test_a_published_value_round_trips_to_the_api() -> None:
         response = get(f"/api/v1/motors/{device}/latest")
         if response.status_code != 200:
             return None
-        return next(v["value"] for v in response.json()["values"] if v["metric"] == "load")
+        return float(next(v["value"] for v in response.json()["values"] if v["metric"] == "load"))
 
     assert eventually(load_value) == 42.5
 

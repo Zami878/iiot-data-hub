@@ -1,8 +1,12 @@
-# The whole M0 stack. Start with `make up` (which also generates .env and secrets).
+# The whole stack. Start with `make up` (which also generates .env and secrets).
 #
-#   simulator --MQTT--> mosquitto --MQTT--> device-layer --HTTP--> influxdb <--HTTP-- api-gateway <-- browser
+#   simulator --MQTT------> mosquitto --> device-layer --> influxdb <-- api-gateway <-- browser
+#             --Modbus TCP-------------->   (adapters,
+#             --OPC UA------------------>    registry)
 #
-# Only the API and the broker are reachable from the host, and only on 127.0.0.1.
+# Only the API, Device Layer stats, simulator control API and broker are reachable from the
+# host, and only on 127.0.0.1. Modbus and OPC UA stay inside the Compose network, the way a
+# plant keeps fieldbus traffic on an isolated network (both are unauthenticated here, ADR-009).
 # All images are pinned by digest so a build can't silently pick up a different image.
 name: iiot
 
@@ -103,13 +107,21 @@ services:
     depends_on:
       mosquitto:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:8002:8002" # fault-injection API (token protected); Modbus/OPC UA not published
     environment:
+      SIM_DEVICES: ${SIM_DEVICES:-motor-1:mqtt,motor-2:modbus,motor-3:opcua}
       SIM_MQTT_HOST: mosquitto
       SIM_MQTT_PASSWORD: ${SIM_MQTT_PASSWORD:?run make env}
-      SIM_MOTORS: ${SIM_MOTORS:-3}
+      SIM_CONTROL_TOKEN: ${SIM_CONTROL_TOKEN:?run make env}
       SIM_INTERVAL_S: ${SIM_INTERVAL_S:-1.0}
       SIM_SEED: ${SIM_SEED:-42}
       SIM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   device-layer:
     <<: *python-service
@@ -122,15 +134,20 @@ services:
     depends_on:
       mosquitto:
         condition: service_healthy
+      simulator:
+        condition: service_healthy
       influx-init:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:8001:8001"
+    volumes:
+      - ./device-layer/devices.yaml:/etc/device-layer/devices.yaml:ro
     environment:
       DL_MQTT_HOST: mosquitto
       DL_MQTT_PASSWORD: ${DL_MQTT_PASSWORD:?run make env}
       DL_INFLUX_URL: http://influxdb:8181
       DL_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      DL_REGISTRY_PATH: /etc/device-layer/devices.yaml
       DL_LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/readyz', timeout=2)"]

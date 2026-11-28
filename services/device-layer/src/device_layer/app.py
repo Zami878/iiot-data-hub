@@ -1,35 +1,32 @@
-"""Device Layer service: adapters -> buffered writer -> InfluxDB, plus health endpoints.
+"""Device Layer service: protocol adapters -> buffered writer -> InfluxDB, plus health endpoints.
 
-Two health endpoints, because they answer different questions:
+Every adapter (MQTT, Modbus, OPC UA) yields canonical Readings; one consumer task per adapter
+feeds them into the shared BufferedWriter. Two health endpoints answer different questions:
 - `/healthz` (liveness): is the process alive? If not, restart it.
-- `/readyz` (readiness): can it do its job right now (broker connected, database reachable)?
-  If not, don't restart it (it will recover on its own), but report it as not ready.
+- `/readyz` (readiness): is every adapter connected and the database reachable right now?
+  If not, don't restart it (it reconnects on its own), but report it as not ready.
 """
 
 import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 
 from fastapi import FastAPI, Response, status
 
+from device_layer.adapters.base import Adapter
+from device_layer.adapters.modbus import ModbusAdapter
 from device_layer.adapters.mqtt import MqttAdapter
+from device_layer.adapters.opcua import OpcUaAdapter
 from device_layer.config import Settings
+from device_layer.registry import load_registry
 from device_layer.writer import BufferedWriter
 from iiot_common.storage import InfluxStore
 
 log = logging.getLogger("device_layer")
 
 
-@dataclass
-class Runtime:
-    adapter: MqttAdapter
-    writer: BufferedWriter
-    store: InfluxStore
-
-
-async def consume(adapter: MqttAdapter, writer: BufferedWriter) -> None:
+async def consume(adapter: Adapter, writer: BufferedWriter) -> None:
     async for batch in adapter.readings():
         writer.add(batch)
 
@@ -41,29 +38,37 @@ async def flush_periodically(writer: BufferedWriter, interval_s: float) -> None:
 
 
 def create_app(settings: Settings) -> FastAPI:
-    runtime: Runtime | None = None
+    registry = load_registry(settings.registry_path)  # invalid registry: fail now, loudly
+    store = InfluxStore(
+        settings.influx_url, settings.influx_token.get_secret_value(), settings.influx_database
+    )
+    writer = BufferedWriter(store, settings.buffer_max_readings)
+    mqtt = MqttAdapter(
+        settings.mqtt_host,
+        settings.mqtt_port,
+        settings.mqtt_username,
+        settings.mqtt_password.get_secret_value(),
+    )
+    modbus = ModbusAdapter(registry.modbus())
+    opcua = OpcUaAdapter(registry.opcua())
+    adapters: list[Adapter] = [mqtt]
+    if registry.modbus():
+        adapters.append(modbus)
+    if registry.opcua():
+        adapters.append(opcua)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        nonlocal runtime
-        store = InfluxStore(
-            settings.influx_url, settings.influx_token.get_secret_value(), settings.influx_database
-        )
-        adapter = MqttAdapter(
-            settings.mqtt_host,
-            settings.mqtt_port,
-            settings.mqtt_username,
-            settings.mqtt_password.get_secret_value(),
-        )
-        writer = BufferedWriter(store, settings.buffer_max_readings)
-        runtime = Runtime(adapter, writer, store)
         tasks = [
-            asyncio.create_task(consume(adapter, writer), name="consume"),
-            asyncio.create_task(
-                flush_periodically(writer, settings.flush_interval_s), name="flush"
-            ),
+            asyncio.create_task(consume(a, writer), name=f"consume-{a.name}") for a in adapters
         ]
-        log.info("started")
+        tasks.append(
+            asyncio.create_task(flush_periodically(writer, settings.flush_interval_s), name="flush")
+        )
+        log.info(
+            "started",
+            extra={"adapters": [a.name for a in adapters], "registered": len(registry.devices)},
+        )
         try:
             yield
         finally:  # graceful shutdown: stop consuming, write what we still hold, close the client
@@ -82,24 +87,22 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/readyz")
     async def readyz(response: Response) -> dict[str, bool]:
-        assert runtime is not None  # noqa: S101 - set by lifespan before requests are served
-        checks = {
-            "broker_connected": runtime.adapter.connected,
-            "database_reachable": await runtime.store.ping(),
-        }
+        checks = {f"{a.name}_connected": a.connected for a in adapters}
+        checks["database_reachable"] = await store.ping()
         if not all(checks.values()):
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return checks
 
     @app.get("/stats")
-    async def stats() -> dict[str, int | bool]:
-        assert runtime is not None  # noqa: S101
+    async def stats() -> dict[str, object]:
         return {
-            "written": runtime.writer.written,
-            "pending": runtime.writer.pending,
-            "dropped": runtime.writer.dropped,
-            "rejected": runtime.adapter.rejected,
-            "last_write_ok": runtime.writer.last_write_ok,
+            "written": writer.written,
+            "pending": writer.pending,
+            "dropped": writer.dropped,
+            "rejected": mqtt.rejected,
+            "modbus_poll_errors": modbus.poll_errors,
+            "last_write_ok": writer.last_write_ok,
+            "devices_online": modbus.device_status() | opcua.device_status(),
         }
 
     return app

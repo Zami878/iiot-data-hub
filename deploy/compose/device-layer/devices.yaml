@@ -1,0 +1,32 @@
+# Device registry for the Compose stack (see services/device-layer/src/device_layer/registry.py).
+# Onboarding a Modbus or OPC UA device = adding an entry here. MQTT devices need no entry.
+# tests/contract checks this file against the simulator's register map and node names.
+
+devices:
+  # Modbus TCP: polled. Register map = the simulator's "firmware" (simulator/registers.py).
+  - device_id: motor-2
+    protocol: modbus
+    host: simulator
+    port: 5020
+    unit_id: 2
+    poll_interval_s: 1.0
+    heartbeat_address: 5
+    registers:
+      - { metric: temperature, address: 0, type: int16,  scale: 0.1 }
+      - { metric: vibration,   address: 1, type: uint16, scale: 0.01 }
+      - { metric: current,     address: 2, type: uint16, scale: 0.01 }
+      - { metric: speed,       address: 3, type: uint16, scale: 0.1 }
+      - { metric: load,        address: 4, type: uint16, scale: 0.1 }
+
+  # OPC UA: subscribed; the server pushes changes with source timestamps.
+  - device_id: motor-3
+    protocol: opcua
+    endpoint: opc.tcp://simulator:4840/iiot/
+    namespace_uri: urn:iiot-data-hub:simulator
+    sampling_interval_ms: 1000
+    nodes:
+      - { metric: temperature, node: motor-3.temperature }
+      - { metric: vibration,   node: motor-3.vibration }
+      - { metric: current,     node: motor-3.current }
+      - { metric: speed,       node: motor-3.speed }
+      - { metric: load,        node: motor-3.load }
