@@ -16,7 +16,8 @@ in scope, what is a stretch goal, and what is out.
 | M1 | Industrial protocols + fault injection | done (PR #2 merged) |
 | M2a | Feature pipeline (readings → features over MQTT) | done (PR #3 merged) |
 | M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done (PR #4 merged) |
-| M2c | React dashboard | done on `feat/m2c-dashboard`, PR open; owner design feedback pending |
+| M2c | React dashboard | done (PR #5 merged); owner design feedback pending |
+| M3 | Agent chat (MCP + Claude Opus 5.5) | in progress on `feat/m3-agent` |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -56,9 +57,21 @@ in scope, what is a stretch goal, and what is out.
   threshold 0.6, ADR-010 amendment); status colours failed the colour-blind check (re-chosen and
   validated, `frontend/src/styles/tokens.css`).
 
-## Next: M3 (agent chat)
+## M3 in progress (branch `feat/m3-agent`, not pushed yet)
 
-Needs one decision from the owner first: which LLM (D11).
+Done: ADR-013 (owner chose Claude Opus 5.5); `mcp-server` (4 read-only tools, bearer token,
+tested over real HTTP); `agent` service (bounded loop, tool allowlist, untrusted-output labels,
+rate limit, redacted audit log, 503 without API key). 159 Python tests pass.
+
+Left for M3:
+1. Compose: add mcp-server and agent services, `ANTHROPIC_API_KEY` (owner adds it to .env) and
+   `AGENT_MCP_TOKEN` to `.env.example`; CI image scans for both.
+2. API gateway: `POST /api/v1/agent/chat` proxy to the agent service.
+3. Dashboard: Assistant view (chat, suggested questions, tools used per answer).
+4. LLM eval set in `tests/llm_evals` (opt-in `make eval-llm`; costs money: ask owner first).
+5. Integration tests, screenshots, README/STATUS, PR.
+
+Later: M4 prescriptions + tickets (write tools with approval), M5 vision, M6 polish.
 
 Feature service (windowed features), ML service (anomaly, fault class, RUL, health score),
 training pipeline, React dashboard. Decisions first: D8 (ML stack), D12 (frontend), and
