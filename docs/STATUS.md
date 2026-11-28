@@ -17,7 +17,8 @@ in scope, what is a stretch goal, and what is out.
 | M2a | Feature pipeline (readings → features over MQTT) | done (PR #3 merged) |
 | M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done (PR #4 merged) |
 | M2c | React dashboard | done (PR #5 merged); owner design feedback pending |
-| M3 | Agent chat (MCP + Claude Opus 5.5) | done on `feat/m3-agent`, PR open |
+| M3 | Agent chat (MCP + Claude Opus 5.5) | done (PR #6 merged) |
+| M4 | Prescriptions, mock CMMS, tickets with human approval | done on `feat/m4-prescriptions`, PR open |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -67,10 +68,20 @@ in scope, what is a stretch goal, and what is out.
   after the gateway was recreated (502).
 - NOT yet run: `make eval-llm` (needs the owner's API key in `.env` and costs a little money).
 
-## Next: M4 (prescriptions + tickets)
+## M4 verified (2026-11-29, owner's machine)
 
-Rule-based prescriptions, mock inventory and ticketing (CMMS) services, write tools for the
-assistant behind an explicit human approval step, audit of every write.
+- `cmms` service (parts, tickets, schedules, rule table), gateway prescription/tickets/parts
+  endpoints, MCP read + write tools, agent proposals with approve/reject (ADR-014).
+- Dashboard Maintenance view and approval cards (screenshots in `docs/design/screenshots/`).
+- `make check`: 185 Python tests; `make ui-check`: 22; `make test-integration`: 18, incl. an
+  injected fault turning into an urgent prescription with stock-checked parts.
+- NOT yet run against the real model: a chat that proposes a ticket and its approval (needs the
+  owner's API key; covered by unit tests with a scripted model).
+
+## Next: M5 (vision quality check)
+
+Decide D10 first: dataset (synthetic images from our own generator vs MVTec AD, which is
+non-commercial) and model (anomaly-based vs a small classifier).
 
 ## Resolved
 
