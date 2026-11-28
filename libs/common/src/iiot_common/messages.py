@@ -85,6 +85,15 @@ class Severity(StrEnum):
     HIGH = "high"
 
 
+class Factor(_Message):
+    """One input that pushed the prediction, from SHAP (see ADR-010)."""
+
+    feature: str
+    label: str = Field(description="human-readable name, e.g. 'Vibration RMS'")
+    value: float = Field(description="the feature's value in this window")
+    impact: float = Field(description="how much it pushed towards the predicted class")
+
+
 class Prediction(_Message):
     """The ML service's assessment of one device for one feature window."""
 
@@ -102,3 +111,4 @@ class Prediction(_Message):
     rul_hours: float | None = Field(ge=0, description="time until full severity; None when healthy")
     health_score: float = Field(ge=0, le=100, description="100 = healthy")
     explanation: str
+    top_factors: list[Factor] = Field(default_factory=list, max_length=10)
