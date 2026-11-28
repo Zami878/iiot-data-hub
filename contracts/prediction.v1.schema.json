@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "FaultClass": {
+      "enum": [
+        "none",
+        "bearing_wear",
+        "overheating",
+        "imbalance",
+        "electrical"
+      ],
+      "title": "FaultClass",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "none",
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The ML service's assessment of one device for one feature window.",
+  "properties": {
+    "anomaly_score": {
+      "description": "0 = like healthy training data, 1 = very unusual",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Anomaly Score",
+      "type": "number"
+    },
+    "device_id": {
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "title": "Device Id",
+      "type": "string"
+    },
+    "explanation": {
+      "title": "Explanation",
+      "type": "string"
+    },
+    "fault_class": {
+      "$ref": "#/$defs/FaultClass"
+    },
+    "fault_probability": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Fault Probability",
+      "type": "number"
+    },
+    "health_score": {
+      "description": "100 = healthy",
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Health Score",
+      "type": "number"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "rul_hours": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "time until full severity; None when healthy",
+      "title": "Rul Hours"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity"
+    },
+    "severity_level": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Severity Level",
+      "type": "number"
+    },
+    "ts": {
+      "description": "end of the feature window this prediction is for",
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+    }
+  },
+  "required": [
+    "device_id",
+    "ts",
+    "model_version",
+    "anomaly_score",
+    "fault_class",
+    "fault_probability",
+    "severity",
+    "severity_level",
+    "rul_hours",
+    "health_score",
+    "explanation"
+  ],
+  "title": "Prediction",
+  "type": "object"
+}

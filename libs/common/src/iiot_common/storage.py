@@ -17,9 +17,12 @@ from typing import Any, Self
 
 import httpx
 
+from iiot_common.messages import FeatureVector, Prediction
 from iiot_common.reading import Reading
 
 READINGS_TABLE = "readings"
+FEATURES_TABLE = "features"
+PREDICTIONS_TABLE = "predictions"
 
 
 def _escape_tag(value: str) -> str:
@@ -55,6 +58,34 @@ def to_line_protocol(reading: Reading) -> str:
     return f"{READINGS_TABLE},{tags} {fields} {_to_ns(reading.ts)}"
 
 
+def feature_line(fv: FeatureVector) -> str:
+    """One row per window: one field per feature, timestamped at the window end."""
+    fields = ",".join(f"{name}={value!r}" for name, value in sorted(fv.features.items()))
+    return (
+        f"{FEATURES_TABLE},device_id={_escape_tag(fv.device_id)} "
+        f"{fields},n_samples={fv.n_samples}i,schema_version={fv.schema_version}i "
+        f"{_to_ns(fv.window_end)}"
+    )
+
+
+def prediction_line(p: Prediction) -> str:
+    fields = [
+        f"anomaly_score={p.anomaly_score!r}",
+        f'fault_class="{_escape_string_field(p.fault_class.value)}"',
+        f"fault_probability={p.fault_probability!r}",
+        f'severity="{_escape_string_field(p.severity.value)}"',
+        f"severity_level={p.severity_level!r}",
+        f"health_score={p.health_score!r}",
+        f'explanation="{_escape_string_field(p.explanation)}"',
+        f'model_version="{_escape_string_field(p.model_version)}"',
+        f"schema_version={p.schema_version}i",
+    ]
+    if p.rul_hours is not None:  # line protocol has no null: omit the field instead
+        fields.append(f"rul_hours={p.rul_hours!r}")
+    tags = f"{PREDICTIONS_TABLE},device_id={_escape_tag(p.device_id)}"
+    return f"{tags} {','.join(fields)} {_to_ns(p.ts)}"
+
+
 class StorageError(Exception):
     """The database refused or could not be reached. Callers decide whether to retry."""
 
@@ -88,7 +119,15 @@ class InfluxStore:
         return response.status_code == httpx.codes.OK
 
     async def write_readings(self, readings: Iterable[Reading]) -> int:
-        lines = [to_line_protocol(r) for r in readings]
+        return await self.write_lines([to_line_protocol(r) for r in readings])
+
+    async def write_features(self, vectors: Iterable[FeatureVector]) -> int:
+        return await self.write_lines([feature_line(v) for v in vectors])
+
+    async def write_predictions(self, predictions: Iterable[Prediction]) -> int:
+        return await self.write_lines([prediction_line(p) for p in predictions])
+
+    async def write_lines(self, lines: list[str]) -> int:
         if not lines:
             return 0
         try:
