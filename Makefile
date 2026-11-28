@@ -18,7 +18,7 @@ fmt: ## Auto-fix lint issues and format code
 	uv run ruff format .
 
 typecheck: ## Static type checks
-	uv run mypy libs services
+	uv run mypy libs services tests
 
 test: ## Unit tests (no containers needed)
 	uv run pytest
