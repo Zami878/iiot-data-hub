@@ -120,6 +120,10 @@ def create_app(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
             ) from exc
         except anthropic.APIConnectionError as exc:
+            log.warning(
+                "model unreachable",
+                extra={"error": repr(exc), "cause": repr(exc.__cause__), "request_id": request_id},
+            )
             finish("model_unreachable")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model could not be reached."
