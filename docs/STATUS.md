@@ -17,7 +17,7 @@ in scope, what is a stretch goal, and what is out.
 | M2a | Feature pipeline (readings → features over MQTT) | done (PR #3 merged) |
 | M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done (PR #4 merged) |
 | M2c | React dashboard | done (PR #5 merged); owner design feedback pending |
-| M3 | Agent chat (MCP + Claude Opus 5.5) | in progress on `feat/m3-agent` |
+| M3 | Agent chat (MCP + Claude Opus 5.5) | done on `feat/m3-agent`, PR open |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -57,25 +57,20 @@ in scope, what is a stretch goal, and what is out.
   threshold 0.6, ADR-010 amendment); status colours failed the colour-blind check (re-chosen and
   validated, `frontend/src/styles/tokens.css`).
 
-## M3 in progress (branch `feat/m3-agent`, not pushed yet)
+## M3 verified (2026-11-29, owner's machine)
 
-Done: ADR-013 (owner chose Claude Opus 5.5); `mcp-server` (4 read-only tools, bearer token,
-tested over real HTTP); `agent` service (bounded loop, tool allowlist, untrusted-output labels,
-rate limit, redacted audit log, 503 without API key). 159 Python tests pass.
+- `mcp-server` (4 read-only tools, bearer token) and `agent` (bounded loop, allowlist, untrusted
+  tool output, rate limit, redacted audit log) run in Compose; `POST /api/v1/agent/chat` via gateway.
+- Dashboard: Assistant view (`#assistant`), screenshots in `docs/design/screenshots/`.
+- `make check`: 162 Python tests; `make ui-check`: 20 frontend tests; `make test-integration`: 16.
+- Found and fixed: an empty ANTHROPIC_API_KEY looked "configured"; nginx kept a stale gateway IP
+  after the gateway was recreated (502).
+- NOT yet run: `make eval-llm` (needs the owner's API key in `.env` and costs a little money).
 
-Left for M3:
-1. Compose: add mcp-server and agent services, `ANTHROPIC_API_KEY` (owner adds it to .env) and
-   `AGENT_MCP_TOKEN` to `.env.example`; CI image scans for both.
-2. API gateway: `POST /api/v1/agent/chat` proxy to the agent service.
-3. Dashboard: Assistant view (chat, suggested questions, tools used per answer).
-4. LLM eval set in `tests/llm_evals` (opt-in `make eval-llm`; costs money: ask owner first).
-5. Integration tests, screenshots, README/STATUS, PR.
+## Next: M4 (prescriptions + tickets)
 
-Later: M4 prescriptions + tickets (write tools with approval), M5 vision, M6 polish.
-
-Feature service (windowed features), ML service (anomaly, fault class, RUL, health score),
-training pipeline, React dashboard. Decisions first: D8 (ML stack), D12 (frontend), and
-whether the Persister/event-driven split from ADR-007 lands now.
+Rule-based prescriptions, mock inventory and ticketing (CMMS) services, write tools for the
+assistant behind an explicit human approval step, audit of every write.
 
 ## Resolved
 
@@ -92,5 +87,4 @@ whether the Persister/event-driven split from ADR-007 lands now.
 
 ## Open questions (later milestones)
 
-- LLM: hosted API (needs a key and small budget) or local model? Decide before M3 (D11).
 - Vision dataset license (MVTec AD is non-commercial). Decide before M5 (D10).
