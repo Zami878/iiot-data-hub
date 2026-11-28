@@ -1,0 +1,16 @@
+[project]
+name = "iiot-common"
+version = "0.1.0"
+description = "Shared contracts (canonical reading schema), storage access and logging"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "httpx>=0.28",    # HTTP client for the InfluxDB 3 API (BSD-3-Clause)
+    "pydantic>=2.12", # data validation for every message at every boundary (MIT)
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "iiot_common"

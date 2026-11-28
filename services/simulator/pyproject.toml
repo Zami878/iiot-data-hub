@@ -1,0 +1,23 @@
+[project]
+name = "simulator"
+version = "0.1.0"
+description = "Simulated motors with degradation; publishes telemetry (MQTT now, Modbus/OPC UA in M1)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "aiomqtt>=2.4",            # async MQTT client (BSD-3-Clause; wraps paho-mqtt, EPL-2.0/EDL-1.0)
+    "pydantic-settings>=2.11", # typed config from environment variables (MIT)
+]
+
+[project.scripts]
+simulator = "simulator.__main__:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "simulator"
