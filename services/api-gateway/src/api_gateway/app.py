@@ -124,6 +124,7 @@ def create_app(settings: Settings) -> FastAPI:
                     value=row["value"],
                     unit=row["unit"],
                     quality=quality,
+                    source_protocol=row["source_protocol"],
                     ts=ts,
                     age_s=round(age_s, 2),
                 )
