@@ -193,6 +193,14 @@ def test_overview_has_values_and_predictions() -> None:
     assert all(m["values"] for m in motors)
 
 
+def test_assistant_endpoint_is_wired_through_the_dashboard() -> None:
+    """Dashboard (nginx) -> gateway -> agent, without calling the model: an invalid request is
+    rejected by the agent's validation (422), proving every hop answers. Costs nothing."""
+    dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
+    response = httpx.post(f"{dashboard}/api/v1/agent/chat", json={"message": ""}, timeout=30)
+    assert response.status_code == 422, response.text
+
+
 def test_fault_api_requires_the_token() -> None:
     fault = {"device_id": "motor-2", "type": "overheating", "severity": 1.0, "ramp_s": 0}
     assert httpx.post(SIMULATOR + "/faults", json=fault, timeout=5).status_code == 401
