@@ -1,0 +1,10 @@
+# Topic access per MQTT user. Anything not listed is denied.
+# "+" matches exactly one topic level.
+
+# The simulator only publishes device telemetry.
+user simulator
+topic write devices/+/telemetry
+
+# The Device Layer only reads device telemetry.
+user device-layer
+topic read devices/+/telemetry
