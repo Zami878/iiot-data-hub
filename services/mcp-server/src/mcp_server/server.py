@@ -8,7 +8,7 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from mcp_server.tools import MetricName, PlantTools
+from mcp_server.tools import MetricName, PlantTools, Priority
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -17,6 +17,9 @@ ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+)
+WRITE = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
 )
 
 
@@ -51,6 +54,41 @@ def build_server(tools: PlantTools) -> MCPServer:
     async def get_model_info() -> dict[str, Any]:
         """Which ML model version makes the predictions, its test metrics and known limitations."""
         return await tools.get_model_info()
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_prescription(motor_id: str) -> dict[str, Any]:
+        """What maintenance should do about a motor, from the latest prediction and the rule table:
+        urgency (none/low/medium/high/urgent), act-within hours, actions, spare parts with stock,
+        expected downtime and required skill."""
+        return await tools.get_prescription(motor_id)
+
+    @server.tool(annotations=READ_ONLY)
+    async def check_parts() -> dict[str, Any]:
+        """Spare parts with current stock and supplier lead time in days."""
+        return await tools.check_parts()
+
+    @server.tool(annotations=READ_ONLY)
+    async def list_tickets(motor_id: str | None = None) -> dict[str, Any]:
+        """Recent maintenance tickets (newest first), optionally for one motor."""
+        return await tools.list_tickets(motor_id)
+
+    @server.tool(annotations=WRITE)
+    async def create_ticket(
+        motor_id: str,
+        title: str,
+        description: str,
+        priority: Priority,
+        parts: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """WRITE: create a maintenance ticket in the CMMS. parts is a list of {"sku", "qty"},
+        usually taken from get_prescription. Requires human approval before it runs."""
+        return await tools.create_ticket(motor_id, title, description, priority, parts)
+
+    @server.tool(annotations=WRITE)
+    async def schedule_maintenance(ticket_id: str, start: str) -> dict[str, Any]:
+        """WRITE: schedule a ticket (id like T-0001) to start at an ISO 8601 time with timezone,
+        within the next 30 days. Requires human approval before it runs."""
+        return await tools.schedule_maintenance(ticket_id, start)
 
     return server
 
@@ -87,10 +125,12 @@ def require_bearer(app: ASGIApp, token: str) -> ASGIApp:
     return guarded
 
 
-def create_app(api_url: str, ml_url: str, token: str) -> ASGIApp:
+def create_app(api_url: str, ml_url: str, token: str, cmms_url: str, cmms_token: str) -> ASGIApp:
+    cmms_headers = {"Authorization": f"Bearer {cmms_token}"}
     tools = PlantTools(
         httpx.AsyncClient(base_url=api_url, timeout=10),
         httpx.AsyncClient(base_url=ml_url, timeout=10),
+        httpx.AsyncClient(base_url=cmms_url, timeout=10, headers=cmms_headers),
     )
     inner = build_server(tools).streamable_http_app(
         stateless_http=True,

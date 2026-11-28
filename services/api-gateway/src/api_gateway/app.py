@@ -105,6 +105,11 @@ def to_prediction(row: Row) -> PredictionView:
     )
 
 
+def get_cmms(request: Request) -> httpx.AsyncClient:
+    cmms: httpx.AsyncClient = request.app.state.cmms
+    return cmms
+
+
 def get_agent(request: Request) -> httpx.AsyncClient:
     agent: httpx.AsyncClient = request.app.state.agent
     return agent
@@ -116,6 +121,8 @@ def get_store(request: Request) -> ReadingQueries:
 
 
 Store = Annotated[ReadingQueries, Depends(get_store)]
+Cmms = Annotated[httpx.AsyncClient, Depends(get_cmms)]
+Agent = Annotated[httpx.AsyncClient, Depends(get_agent)]
 DeviceId = Annotated[str, PathParam(pattern=ID_PATTERN, examples=["motor-1"])]
 
 
@@ -143,9 +150,14 @@ def create_app(settings: Settings) -> FastAPI:
         app.state.agent = httpx.AsyncClient(
             base_url=settings.agent_url, timeout=httpx.Timeout(120, connect=5)
         )
+        token = settings.cmms_token.get_secret_value() if settings.cmms_token else ""
+        app.state.cmms = httpx.AsyncClient(
+            base_url=settings.cmms_url, timeout=10, headers={"Authorization": f"Bearer {token}"}
+        )
         yield
         await store.close()
         await app.state.agent.aclose()
+        await app.state.cmms.aclose()
 
     app = FastAPI(title="IIoT Data Hub API", version="0.2.0", lifespan=lifespan)
 
@@ -235,6 +247,63 @@ def create_app(settings: Settings) -> FastAPI:
                 for d, rows, p in zip(devices, readings, predictions, strict=True)
             ]
         )
+
+    async def forward(
+        client: httpx.AsyncClient, method: str, path: str, **kwargs: Any
+    ) -> JSONResponse:
+        """Pass a request through to an internal service, keeping its status and JSON body."""
+        try:
+            response = await client.request(method, path, **kwargs)
+        except httpx.HTTPError as exc:
+            log.warning("upstream unreachable", extra={"path": path, "error": repr(exc)})
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "A backend service is not reachable."
+            ) from exc
+        return JSONResponse(status_code=response.status_code, content=response.json())
+
+    @app.get("/api/v1/motors/{device_id}/prescription", tags=["maintenance"])
+    async def prescription(device_id: DeviceId, store: Store, cmms: Cmms) -> JSONResponse:
+        """What to do about a motor: its latest prediction run through the CMMS rules (ADR-014)."""
+        try:
+            row = await store.latest_prediction(device_id)
+        except StorageError as exc:
+            raise unavailable(exc) from exc
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"no recent prediction for {device_id}")
+        prediction = to_prediction(row).model_dump(mode="json")
+        return await forward(
+            cmms,
+            "POST",
+            "/prescriptions/evaluate",
+            json={"motor_id": device_id, "prediction": prediction},
+        )
+
+    @app.get("/api/v1/tickets", tags=["maintenance"])
+    async def tickets(
+        cmms: Cmms,
+        motor_id: Annotated[str | None, Query(pattern=ID_PATTERN)] = None,
+        status_: Annotated[str | None, Query(alias="status", pattern=r"^[a-z_]{2,20}$")] = None,
+    ) -> JSONResponse:
+        params = {k: v for k, v in {"motor_id": motor_id, "status": status_}.items() if v}
+        return await forward(cmms, "GET", "/tickets", params=params)
+
+    @app.get("/api/v1/parts", tags=["maintenance"])
+    async def parts(cmms: Cmms) -> JSONResponse:
+        return await forward(cmms, "GET", "/parts")
+
+    @app.get("/api/v1/agent/proposals", tags=["assistant"])
+    async def proposals(agent: Agent) -> JSONResponse:
+        """Actions the assistant proposed that wait for a person's decision."""
+        return await forward(agent, "GET", "/proposals")
+
+    @app.post("/api/v1/agent/proposals/{proposal_id}/{decision}", tags=["assistant"])
+    async def decide(
+        agent: Agent,
+        proposal_id: Annotated[str, PathParam(pattern=r"^P-[0-9a-f]{8}$")],
+        decision: Annotated[str, PathParam(pattern=r"^(approve|reject)$")],
+    ) -> JSONResponse:
+        """Approve (run exactly as proposed) or reject an assistant proposal (ADR-014)."""
+        return await forward(agent, "POST", f"/proposals/{proposal_id}/{decision}")
 
     @app.post("/api/v1/agent/chat", tags=["assistant"])
     async def agent_chat(

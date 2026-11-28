@@ -34,14 +34,16 @@ async def server_url(tools: PlantTools) -> AsyncIterator[str]:
     await task
 
 
-async def test_tools_are_listed_read_only_and_match_the_permission_table(server_url: str) -> None:
+async def test_tool_annotations_match_the_permission_table(server_url: str) -> None:
     async with httpx2.AsyncClient(headers={"Authorization": "Bearer s3cret"}) as http:
         async with streamable_http_client(f"{server_url}/mcp", http_client=http) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
                 await session.initialize()
                 listed = (await session.list_tools()).tools
                 assert {t.name for t in listed} == set(PERMISSIONS)
-                assert all(t.annotations and t.annotations.read_only_hint for t in listed)
+                for t in listed:  # the MCP annotation must agree with our permission table
+                    assert t.annotations is not None
+                    assert t.annotations.read_only_hint == (PERMISSIONS[t.name] == "read"), t.name
                 result = await session.call_tool("get_motor_status", {"motor_id": "motor-2"})
                 assert not result.is_error
                 bad = await session.call_tool("get_motor_status", {"motor_id": "../etc"})
