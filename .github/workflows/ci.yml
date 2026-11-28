@@ -1,0 +1,35 @@
+# Runs on every pull request and on pushes to main (ADR-006).
+# Actions are pinned to full commit SHAs: a tag can be moved to malicious code, a SHA can't.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read # least privilege: CI only needs to read the code
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: lint, types, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install dependencies from the lock file
+        run: make sync
+      - name: Pre-commit hooks (ruff, formatting, gitleaks secret scan, YAML/JSON)
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+      - name: Type check
+        run: make typecheck
+      - name: Unit tests
+        run: make test
