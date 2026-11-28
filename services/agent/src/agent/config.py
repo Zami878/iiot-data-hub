@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,3 +21,9 @@ class Settings(BaseSettings):
     audit_path: Path | None = None  # JSON lines; None = log only
     http_port: int = 8005
     log_level: str = "INFO"
+
+    @field_validator("anthropic_api_key", mode="before")
+    @classmethod
+    def _empty_key_means_none(cls, value: object) -> object:
+        # Compose passes an empty string when .env has no key; that is "not configured".
+        return None if isinstance(value, str) and not value.strip() else value
