@@ -1,0 +1,42 @@
+# Prescription rules (ADR-014): diagnosis -> actions, parts, downtime. Reviewed like code.
+# Urgency is set from the predicted time to failure, never from model confidence alone.
+version: "2026-11-29.1"
+
+urgency:  # first matching row wins; above the last row the urgency is "low"
+  - { max_hours: 4, level: urgent }
+  - { max_hours: 24, level: high }
+  - { max_hours: 168, level: medium }
+
+rules:
+  bearing_wear:
+    actions:
+      - "Check drive-end bearing temperature and listen for noise with a stethoscope"
+      - "Re-grease the drive-end bearing as per the lubrication chart"
+      - "Replace the drive-end bearing if vibration stays above 4.5 mm/s after greasing"
+    parts: [{ sku: BRG-6309-2RS, qty: 1 }, { sku: GRS-LIX-400, qty: 1 }]
+    downtime_hours: 3
+    skill: mechanical
+  overheating:
+    actions:
+      - "Check that the cooling fan turns freely and the fan cover is not blocked"
+      - "Clean or replace the air intake filter"
+      - "Compare the motor load with its rating; reduce load if it runs above 100 %"
+    parts: [{ sku: FAN-CL-160, qty: 1 }, { sku: FLT-AIR-160, qty: 1 }]
+    downtime_hours: 1.5
+    skill: mechanical
+  imbalance:
+    actions:
+      - "Check shaft alignment and the coupling element for wear"
+      - "Check and re-torque the mounting bolts (soft foot)"
+      - "Balance the rotor if vibration stays high after alignment"
+    parts: [{ sku: CPL-JAW-28, qty: 1 }, { sku: BAL-WGT-KIT, qty: 1 }]
+    downtime_hours: 4
+    skill: mechanical
+  electrical:
+    actions:
+      - "Lock out and tag out the motor before any work"
+      - "Measure winding insulation resistance and phase currents"
+      - "Inspect the contactor and terminal connections; replace the contactor if pitted"
+    parts: [{ sku: CON-3P-25, qty: 1 }]
+    downtime_hours: 2
+    skill: electrical
