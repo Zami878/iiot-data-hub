@@ -236,6 +236,8 @@ services:
     environment:
       API_REGISTRY_PATH: /etc/iiot/devices.yaml
       API_AGENT_URL: http://agent:8005
+      API_CMMS_URL: http://cmms:8007
+      API_CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
       API_INFLUX_URL: http://influxdb:8181
       API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
       API_LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -265,7 +267,31 @@ services:
       timeout: 3s
       retries: 10
 
-  # MCP server: read-only plant tools for the assistant (ADR-013). Internal network only.
+  # Mock CMMS: spare parts, tickets, schedules, prescription rules (ADR-014). Internal only.
+  cmms:
+    <<: *python-service
+    image: iiot/cmms:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: cmms }
+    command: ["cmms"]
+    volumes:
+      - cmms-data:/data
+      - ./cmms:/etc/cmms:ro # parts catalogue and prescription rules, reviewed in Git
+    environment:
+      CMMS_DB_PATH: /data/cmms.db
+      CMMS_PARTS_PATH: /etc/cmms/parts.yaml
+      CMMS_RULES_PATH: /etc/cmms/prescriptions.yaml
+      CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
+      CMMS_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8007/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # MCP server: plant tools for the assistant (ADR-013/014). Internal network only.
   mcp-server:
     <<: *python-service
     image: iiot/mcp-server:dev
@@ -279,10 +305,14 @@ services:
         condition: service_healthy
       ml-service:
         condition: service_healthy
+      cmms:
+        condition: service_healthy
     environment:
       MCP_API_URL: http://api-gateway:8000
       MCP_ML_URL: http://ml-service:8004
       MCP_TOKEN: ${AGENT_MCP_TOKEN:?run make env}
+      MCP_CMMS_URL: http://cmms:8007
+      MCP_CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
       MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8006/healthz', timeout=2)"]
@@ -324,6 +354,7 @@ secrets:
 
 volumes:
   agent-audit:
+  cmms-data:
   mqtt-auth:
   mqtt-data:
   influx-data:
