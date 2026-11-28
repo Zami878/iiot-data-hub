@@ -8,25 +8,25 @@ without limit and crash the edge node. That trade-off is called backpressure han
 
 import logging
 from collections import deque
-from collections.abc import Iterable
-from typing import Protocol
+from collections.abc import Awaitable, Callable, Iterable
 
-from iiot_common.reading import Reading
 from iiot_common.storage import StorageError
 
-log = logging.getLogger("device_layer.writer")
+log = logging.getLogger("iiot_common.writer")
 
 BATCH_SIZE = 5_000
 
 
-class ReadingStore(Protocol):
-    async def write_readings(self, readings: Iterable[Reading]) -> int: ...
+class BufferedWriter[T]:
+    """Buffer items of type T (readings, feature vectors, predictions) and write them in batches.
 
+    `write` is the function that stores one batch, e.g. `store.write_readings`; it must raise
+    StorageError on failure so the batch is kept for the next attempt.
+    """
 
-class BufferedWriter:
-    def __init__(self, store: ReadingStore, max_readings: int) -> None:
-        self._store = store
-        self._buffer: deque[Reading] = deque(maxlen=max_readings)
+    def __init__(self, write: Callable[[list[T]], Awaitable[int]], max_items: int) -> None:
+        self._write = write
+        self._buffer: deque[T] = deque(maxlen=max_items)
         self.written = 0
         self.dropped = 0
         self.last_write_ok = True
@@ -35,11 +35,11 @@ class BufferedWriter:
     def pending(self) -> int:
         return len(self._buffer)
 
-    def add(self, readings: Iterable[Reading]) -> None:
-        for reading in readings:
+    def add(self, items: Iterable[T]) -> None:
+        for item in items:
             if len(self._buffer) == self._buffer.maxlen:
                 self.dropped += 1  # deque(maxlen) silently drops the oldest; we count it
-            self._buffer.append(reading)
+            self._buffer.append(item)
 
     async def flush(self) -> None:
         """Write everything buffered, oldest first. On failure, keep it for the next flush.
@@ -50,7 +50,7 @@ class BufferedWriter:
         while self._buffer:
             batch = [self._buffer.popleft() for _ in range(min(BATCH_SIZE, len(self._buffer)))]
             try:
-                await self._store.write_readings(batch)
+                await self._write(batch)
             except StorageError as exc:
                 maxlen = self._buffer.maxlen or 0
                 overflow = max(0, len(self._buffer) + len(batch) - maxlen)

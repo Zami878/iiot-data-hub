@@ -13,8 +13,10 @@ in scope, what is a stretch goal, and what is out.
 | | Milestone | State |
 |---|---|---|
 | M0 | Walking skeleton | done (PR #1 merged) |
-| M1 | Industrial protocols + fault injection | done on branch `feat/m1-industrial-protocols`, PR open |
-| M2 | Features + ML + React dashboard | next |
+| M1 | Industrial protocols + fault injection | done (PR #2 merged) |
+| M2a | Feature pipeline (readings → features over MQTT) | done on `feat/m2a-features`, PR open |
+| M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | next |
+| M2c | React dashboard | after M2b; owner may add inspiration to `docs/design/inspiration/` |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -27,7 +29,13 @@ in scope, what is a stretch goal, and what is out.
   (Modbus and OPC UA disconnected) and all values were marked stale; after restart it reconnected
   by itself in 18 s and values were fresh again.
 
-## Next: M2 (predictive analytics)
+## M2a verified (2026-11-29, owner's machine)
+
+- `make check`: 113 unit + contract tests; mypy strict on 60 files.
+- `make test-integration`: 12 tests, incl. feature vectors for all three motors over MQTT.
+- Each service has its own MQTT login; ACLs grant only its own topics (ADR-011).
+
+## Next: M2b (predictive analytics)
 
 Feature service (windowed features), ML service (anomaly, fault class, RUL, health score),
 training pipeline, React dashboard. Decisions first: D8 (ML stack), D12 (frontend), and
