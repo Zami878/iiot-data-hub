@@ -2,45 +2,46 @@
 
 Last updated: 2026-11-29
 
+## What this is
+
+A complete **prototype** of the IIoT Data Hub (pre-intern project). Every part of the problem
+statement works end to end, with a solid engineering baseline. See ADR-008 for exactly what is
+in scope, what is a stretch goal, and what is out.
+
 ## What works
 
-Nothing runs yet. The repo holds the project guide, the reference diagram and ADRs 001–007.
+Nothing runs yet. The repo (private, github.com/Zami878/iiot-data-hub) holds the project guide,
+the reference diagram and ADRs 001–008.
 
-## Next
+## Next: M0 (walking skeleton)
 
-M0 (walking skeleton). Task list:
-1. Repo hygiene: pre-commit (ruff, gitleaks), `.editorconfig`.
-2. uv workspace skeleton; `libs/common` with the canonical reading model, exported to `/contracts` as JSON Schema; tests.
-3. CI workflow: lint, types, unit tests (GitHub Actions).
-4. InfluxDB 3 Core verification spike (ADR-005).
-5. Simulator: signal model and MQTT publisher; unit tests.
-6. Mosquitto with password authentication and ACLs; Compose; ACL tests.
-7. Device Layer: consume, validate, write to InfluxDB; unit and integration tests.
-8. API: latest readings, health and readiness endpoints; tests.
-9. Minimal web page (throwaway until D12).
-10. Makefile targets, Compose smoke test in CI, image builds, Trivy scan, non-root containers.
+Goal: `make up` → simulator publishes 3 motors on MQTT → Device Layer writes to InfluxDB →
+API serves latest values → web page shows them live. CI green.
+
+1. uv workspace skeleton, ruff, mypy, pytest, pre-commit (gitleaks).
+2. `libs/common`: canonical reading model, exported to `/contracts` as JSON Schema; tests.
+3. CI workflow on GitHub Actions: lint, types, tests.
+4. InfluxDB 3 Core spike: 7 days of data, 7-day query (ADR-005).
+5. Simulator: signal model and MQTT publisher; tests.
+6. Mosquitto with password authentication and ACLs; Compose file.
+7. Device Layer: consume, validate, write; unit and integration tests.
+8. API: latest readings, `/healthz`, `/readyz`; tests.
+9. Minimal web page.
+10. Makefile (`up`, `down`, `test`, `lint`), Compose smoke test and Trivy scan in CI.
 11. README quickstart.
 
-## Assumptions in force (confirm with mentor; each can change cheaply now)
+## Resolved
 
-| # | Assumption | If wrong |
-|---|---|---|
-| A1 | You own the whole system, built solo; boundaries stay clean in case a slice is assigned | Re-prioritise milestones |
-| A2 | "Edge platform" in the brief does not mean a specific product | New ADR superseding ADR-003, before M2 |
-| A3 | We build independently of the team's existing Phase 1 demo | Align contracts with theirs |
-| A4 | Repo will live on GitHub; visibility undecided, so no remote created yet | Translate CI (ADR-006) |
-| A5 | No license file (internal project, all rights reserved) | Add one |
-| A6 | Event-driven data path instead of REST chain (ADR-007) | Supersede ADR-007 |
+- Repo: personal GitHub, private.
+- Ownership: the whole system, solo.
+- Edge platform: no specific product required; we build our own (ADR-003).
+- Depth: prototype (ADR-008).
 
 ## Open questions (later milestones)
 
-- Staging target: a company cluster or a local k3s node? (ADR-004)
-- LLM policy: hosted API allowed, budget, or local only? (D11, before M4)
-- Licensing policy: are source-available (BSL) licenses acceptable? Is there an approved-tools list?
-- Edge node: container with limits, or real hardware?
-- Scale targets: number of motors, sample rate, UI latency target.
-- Vision dataset license (MVTec AD is non-commercial). (D10, before M7)
+- LLM: hosted API (needs a key and small budget) or local model? Decide before M3 (D11).
+- Vision dataset license (MVTec AD is non-commercial). Decide before M5 (D10).
 
 ## Decisions pending
 
-D4, D6–D12, D15, D16 are raised when their milestone comes up.
+D4, D6–D12, D15, D16, each raised when its milestone starts.
