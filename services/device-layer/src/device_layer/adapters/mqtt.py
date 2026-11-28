@@ -9,7 +9,7 @@ device can't write data in another device's name.
 import asyncio
 import logging
 import random
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 import aiomqtt
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
@@ -94,7 +94,7 @@ class MqttAdapter:
     def connected(self) -> bool:
         return self._connected
 
-    async def readings(self) -> AsyncIterator[list[Reading]]:
+    async def readings(self) -> AsyncGenerator[list[Reading]]:
         attempt = 0
         while True:
             try:

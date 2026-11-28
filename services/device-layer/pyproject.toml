@@ -9,6 +9,9 @@ dependencies = [
     "fastapi>=0.120",          # HTTP framework for health endpoints and the API (MIT)
     "pydantic-settings>=2.11",
     "uvicorn>=0.38",           # ASGI server that runs FastAPI apps (BSD-3-Clause)
+    "pymodbus>=3.16",
+    "asyncua>=2.1",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]

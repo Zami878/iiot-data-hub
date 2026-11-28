@@ -8,50 +8,45 @@ A complete **prototype** of the IIoT Data Hub (pre-intern project). Every part o
 statement works end to end, with a solid engineering baseline. See ADR-008 for exactly what is
 in scope, what is a stretch goal, and what is out.
 
-## What works (M0, PR #1, branch `feat/m0-walking-skeleton`)
+## Milestones
 
-Verified locally:
-- `make check`: ruff, mypy (strict) and 51 unit tests pass.
-- All three service images build, run as uid 10001, and refuse to start without their secrets.
-- Compose file validates. InfluxDB spike results are recorded in ADR-005.
+| | Milestone | State |
+|---|---|---|
+| M0 | Walking skeleton | done (PR #1 merged) |
+| M1 | Industrial protocols + fault injection | done on branch `feat/m1-industrial-protocols`, PR open |
+| M2 | Features + ML + React dashboard | next |
+| M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
-Verified in CI (GitHub Actions, run 46180443817):
-- lint, types, gitleaks secret scan, 51 unit tests: pass.
-- Full Compose stack started from scratch with fresh secrets; 8 integration tests pass
-  (fresh data for 3 motors, MQTT-to-API round trip, wrong password and anonymous refused,
-  ACL write-only/read-only rules enforced, malformed message rejected without crashing).
-- Trivy: no fixable HIGH/CRITICAL vulnerabilities in our three images.
+## What works (verified 2026-11-29 on the owner's machine)
 
-Not yet verified on this machine: `make up` and `make test-integration` (secret generation
-must be run by the owner locally; see below).
+- `make up`: 8 containers healthy; motor-1 over MQTT, motor-2 over Modbus TCP, motor-3 over OPC UA.
+- `make check`: ruff, mypy (strict, 48 files), 98 unit + contract tests pass.
+- `make test-integration`: 11 end-to-end tests pass, including fault injection through Modbus
+  into the API and broker ACL enforcement.
+- Manual recovery check: with the simulator stopped, Device Layer readiness went to 503
+  (Modbus and OPC UA disconnected) and all values were marked stale; after restart it reconnected
+  by itself in 18 s and values were fresh again.
 
-## How to run it yourself
+## Next: M2 (predictive analytics)
 
-```sh
-make up                 # generates .env + secrets/, builds, starts, waits for health checks
-make test-integration   # 8 end-to-end checks against the running stack
-open http://127.0.0.1:8000
-```
-
-## Next
-
-- Finish M0: owner runs `make up` locally and sees the page, then merge PR #1.
-- M1: industrial protocols (Modbus TCP and OPC UA in simulator and Device Layer, behind the
-  existing adapter interface), fault injection API. Decisions D4 (protocol libraries) and
-  D9 (protocol placement) get ADRs first.
+Feature service (windowed features), ML service (anomaly, fault class, RUL, health score),
+training pipeline, React dashboard. Decisions first: D8 (ML stack), D12 (frontend), and
+whether the Persister/event-driven split from ADR-007 lands now.
 
 ## Resolved
 
-- Repo: personal GitHub, private.
-- Ownership: the whole system, solo.
-- Edge platform: no specific product required; we build our own (ADR-003).
-- Depth: prototype (ADR-008).
+- Repo: personal GitHub (private). Ownership: the whole system, solo.
+- Edge platform: our own (ADR-003). Depth: prototype (ADR-008).
+- Protocol libraries: pymodbus + asyncua (ADR-009).
+
+## Known limitations (accepted for the prototype)
+
+- OPC UA security mode None, Modbus unauthenticated; both internal-only (ADR-009).
+- No TLS on MQTT, no API login yet (M6 / stretch).
+- The Device Layer's buffer is in memory: data is kept through database outages, not through a
+  Device Layer restart.
 
 ## Open questions (later milestones)
 
 - LLM: hosted API (needs a key and small budget) or local model? Decide before M3 (D11).
 - Vision dataset license (MVTec AD is non-commercial). Decide before M5 (D10).
-
-## Decisions pending
-
-D4, D6–D12, D15, D16, each raised when its milestone starts.

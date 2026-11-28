@@ -4,7 +4,8 @@ h1 { margin-bottom: 0.25rem; }
 .note, #status { color: var(--muted); margin: 0.25rem 0; }
 #motors { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); margin-top: 1.5rem; }
 .card { border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 0.5rem; padding: 1rem; }
-.card h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.card h2 { font-size: 1.1rem; margin: 0; }
+.card .protocol { color: var(--muted); font-size: 0.85rem; margin: 0.1rem 0 0.6rem; }
 table { border-collapse: collapse; width: 100%; }
 td { padding: 0.2rem 0; }
 td.value { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }

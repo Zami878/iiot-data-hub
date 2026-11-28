@@ -1,7 +1,9 @@
 import json
 from datetime import UTC, datetime
 
-from simulator.model import MotorModel, MotorParams, build_fleet
+import pytest
+
+from simulator.model import FaultType, MotorModel, MotorParams, build_motor
 from simulator.payload import build_payload, topic_for
 
 
@@ -48,10 +50,59 @@ def test_more_load_means_more_current_and_less_speed() -> None:
     assert heavy_t.speed_rpm < light_t.speed_rpm
 
 
-def test_fleet_has_named_distinct_motors() -> None:
-    fleet = build_fleet(3, seed=42)
-    assert list(fleet) == ["motor-1", "motor-2", "motor-3"]
-    assert len({m.params for m in fleet.values()}) == 3
+def test_motors_built_from_the_same_seed_differ_by_index() -> None:
+    assert build_motor(1, seed=42).params != build_motor(2, seed=42).params
+    assert build_motor(1, seed=42).params == build_motor(1, seed=42).params
+
+
+def settle(motor: MotorModel, seconds: int) -> dict[str, float]:
+    """Run for `seconds` and return the average of the last minute, to smooth out noise."""
+    samples = run(motor, seconds)[-60:]
+    return {k: sum(s[k] for s in samples) / len(samples) for k in samples[0]}
+
+
+def test_bearing_wear_ramps_vibration_into_the_damage_zone() -> None:
+    motor = MotorModel(MotorParams(), seed=8)
+    healthy = settle(motor, 120)["vibration_mm_s"]
+    motor.inject(FaultType.BEARING_WEAR, severity=1.0, ramp_s=600)
+    halfway = settle(motor, 300)["vibration_mm_s"]
+    full = settle(motor, 600)["vibration_mm_s"]
+    assert healthy < 2.8  # ISO 10816 "good"
+    assert healthy < halfway < full
+    assert full > 7.1  # ISO 10816 "damage" zone
+    # quadratic: the second half of the ramp adds more than the first half
+    assert full - halfway > halfway - healthy
+
+
+def test_overheating_raises_temperature() -> None:
+    motor = MotorModel(MotorParams(), seed=9)
+    before = settle(motor, 120)["temperature_c"]
+    motor.inject(FaultType.OVERHEATING, severity=1.0, ramp_s=0)
+    after = settle(motor, 1800)["temperature_c"]
+    assert after - before > 25
+
+
+def test_electrical_fault_raises_current_and_lowers_speed() -> None:
+    motor = MotorModel(MotorParams(), seed=10)
+    before = settle(motor, 120)
+    motor.inject(FaultType.ELECTRICAL, severity=1.0, ramp_s=0)
+    after = settle(motor, 120)
+    assert after["current_a"] - before["current_a"] > 4
+    assert before["speed_rpm"] - after["speed_rpm"] > 10
+
+
+def test_clearing_a_fault_restores_healthy_vibration() -> None:
+    motor = MotorModel(MotorParams(), seed=11)
+    motor.inject(FaultType.IMBALANCE, severity=1.0, ramp_s=0)
+    assert settle(motor, 120)["vibration_mm_s"] > 4
+    motor.clear_fault()
+    assert settle(motor, 120)["vibration_mm_s"] < 2.8
+
+
+@pytest.mark.parametrize(("severity", "ramp_s"), [(0.0, 10), (1.5, 10), (0.5, -1)])
+def test_invalid_fault_parameters_are_rejected(severity: float, ramp_s: float) -> None:
+    with pytest.raises(ValueError, match="must be"):
+        MotorModel(MotorParams(), seed=1).inject(FaultType.OVERHEATING, severity, ramp_s)
 
 
 def test_payload_and_topic() -> None:

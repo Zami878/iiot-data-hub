@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from iiot_common.reading import Metric, Quality
+from iiot_common.reading import Metric, Quality, SourceProtocol
 
 
 class LatestValue(BaseModel):
@@ -12,6 +12,7 @@ class LatestValue(BaseModel):
     value: float
     unit: str
     quality: Quality
+    source_protocol: SourceProtocol
     ts: datetime
     age_s: float
 
