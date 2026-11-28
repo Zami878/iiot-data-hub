@@ -6,6 +6,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "httpx>=0.28",    # HTTP client for the InfluxDB 3 API (BSD-3-Clause)
     "pydantic>=2.12", # data validation for every message at every boundary (MIT)
+    "pyyaml>=6.0",    # device registry files (MIT)
 ]
 
 [build-system]

@@ -19,9 +19,9 @@ from device_layer.adapters.modbus import ModbusAdapter
 from device_layer.adapters.mqtt import MqttAdapter
 from device_layer.adapters.opcua import OpcUaAdapter
 from device_layer.config import Settings
-from device_layer.registry import load_registry
 from device_layer.republisher import Republisher
 from iiot_common.reading import Reading
+from iiot_common.registry import load_registry
 from iiot_common.storage import InfluxStore
 from iiot_common.writer import BufferedWriter
 
