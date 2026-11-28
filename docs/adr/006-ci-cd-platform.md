@@ -1,6 +1,6 @@
 # ADR-006: GitHub Actions, GHCR and cosign
 
-Status: accepted
+Status: accepted (depth reduced by ADR-008: signing, SBOM and CD are stretch goals)
 Date: 2026-11-29
 Decision owner: project owner (delegated the final call to Claude; to be reviewed with mentor)
 
