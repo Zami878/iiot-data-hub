@@ -1,0 +1,119 @@
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from types import SimpleNamespace as Obj
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agent.app import create_app
+from agent.config import Settings
+from agent.loop import ToolSpec
+from agent.policy import MAX_TOOL_RESULT_CHARS, RateLimiter, allowed_tools, redact, untrusted
+
+
+def test_redaction_of_secrets_and_emails() -> None:
+    text = (
+        "key sk-ant-abc123def456ghi, token apiv3_ZZZZZZZZZZZZ, "
+        "Bearer abcdefghijkl, mail jo@plant.example.com"
+    )
+    cleaned = redact(text)
+    for secret in ("sk-ant-abc123", "apiv3_ZZZZ", "abcdefghijkl", "jo@plant"):
+        assert secret not in cleaned
+
+
+def test_untrusted_output_is_labelled_and_bounded() -> None:
+    wrapped = untrusted("get_trend", "x" * (MAX_TOOL_RESULT_CHARS + 100))
+    assert wrapped.startswith('<tool_output tool="get_trend">')
+    assert wrapped.endswith("</tool_output>")
+    assert "[truncated]" in wrapped
+
+
+def test_permission_levels() -> None:
+    perms = {"a": "read", "b": "write"}
+    assert allowed_tools(perms, ["read"]) == {"a"}
+    assert allowed_tools(perms, ["read", "write"]) == {"a", "b"}
+
+
+def test_rate_limiter_uses_a_sliding_minute() -> None:
+    now = [0.0]
+    limiter = RateLimiter(2, clock=lambda: now[0])
+    assert limiter.allow() and limiter.allow()
+    assert not limiter.allow()
+    now[0] = 61.0
+    assert limiter.allow()
+
+
+class OneAnswerLLM:
+    async def create(self, **kwargs: Any) -> Obj:
+        return Obj(
+            content=[Obj(type="text", text="All good.")],
+            stop_reason="end_turn",
+            usage=Obj(input_tokens=10, output_tokens=5, cache_read_input_tokens=0),
+            model="claude-opus-5-5",
+        )
+
+
+class NoTools:
+    async def list_tools(self) -> list[ToolSpec]:
+        return []
+
+    async def call(self, name: str, arguments: dict[str, Any]) -> tuple[str, bool]:
+        raise AssertionError("not called")
+
+
+def settings(tmp_path: Path, **over: Any) -> Settings:
+    return Settings(mcp_token="t", audit_path=tmp_path / "audit.jsonl", **over)
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    app = create_app(
+        settings(tmp_path, max_chats_per_minute=2), llm=OneAnswerLLM(), tools=NoTools()
+    )
+    with TestClient(app) as c:
+        yield c
+
+
+def test_chat_answers_and_writes_a_redacted_audit_record(
+    client: TestClient, tmp_path: Path
+) -> None:
+    response = client.post("/chat", json={"message": "status? my key is sk-ant-secret123456"})
+    assert response.status_code == 200
+    assert response.json()["answer"] == "All good."
+    entry = json.loads((tmp_path / "audit.jsonl").read_text().splitlines()[-1])
+    assert entry["outcome"] == "answered"
+    assert "sk-ant-secret" not in entry["question"]
+    assert entry["input_tokens"] == 10
+
+
+def test_limits_are_enforced(client: TestClient) -> None:
+    assert client.post("/chat", json={"message": "x" * 2001}).status_code == 422
+    assert client.post("/chat", json={"message": "  "}).status_code == 422
+    history = [{"role": "user", "text": "hi"}] * 11
+    assert client.post("/chat", json={"message": "q", "history": history}).status_code == 422
+    assert (
+        client.post(
+            "/chat", json={"message": "q", "history": [{"role": "system", "text": "x"}]}
+        ).status_code
+        == 422
+    )
+
+
+def test_rate_limit(client: TestClient) -> None:
+    assert client.post("/chat", json={"message": "a"}).status_code == 200
+    assert client.post("/chat", json={"message": "b"}).status_code == 200
+    assert client.post("/chat", json={"message": "c"}).status_code == 429
+
+
+def test_without_api_key_the_assistant_says_it_is_not_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = create_app(settings(tmp_path), tools=NoTools())
+    with TestClient(app) as c:
+        response = c.post("/chat", json={"message": "hello"})
+        assert response.status_code == 503
+        assert "not configured" in response.json()["detail"]
+        assert c.get("/readyz").json() == {"tools_reachable": True, "llm_configured": False}
