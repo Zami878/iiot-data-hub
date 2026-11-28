@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -13,6 +14,8 @@ from iiot_common.storage import StorageError
 class FakeStore:
     def __init__(self) -> None:
         self.rows: dict[str, list[dict[str, Any]]] = {}
+        self.predictions: dict[str, dict[str, Any]] = {}
+        self.history_calls: list[tuple[str, str, int, int]] = []
         self.fail = False
 
     async def ping(self) -> bool:
@@ -29,6 +32,19 @@ class FakeStore:
         if self.fail:
             raise StorageError("down")
         return sorted(self.rows)
+
+    async def latest_prediction(
+        self, device_id: str, lookback_s: int = 600
+    ) -> dict[str, Any] | None:
+        if self.fail:
+            raise StorageError("down")
+        return self.predictions.get(device_id)
+
+    async def history(
+        self, device_id: str, metric: str, minutes: int, bin_s: int
+    ) -> list[dict[str, Any]]:
+        self.history_calls.append((device_id, metric, minutes, bin_s))
+        return [{"t": "2026-11-29T10:00:00", "v": 1.5}, {"t": "2026-11-29T10:00:05", "v": 1.6}]
 
 
 def row(metric: str, value: float, unit: str, age_s: float) -> dict[str, Any]:
@@ -103,3 +119,59 @@ def test_page_is_served_with_security_headers(client: TestClient) -> None:
 
 def test_parse_influx_time_assumes_utc() -> None:
     assert parse_influx_time("2026-11-29T10:00:00.5").tzinfo is UTC
+
+
+PREDICTION_ROW = {
+    "time": "2026-11-29T10:00:00",
+    "device_id": "motor-2",
+    "model_version": "v1",
+    "anomaly_score": 0.87,
+    "fault_class": "bearing_wear",
+    "fault_probability": 0.92,
+    "severity": "high",
+    "severity_level": 0.78,
+    "rul_hours": 3.4,
+    "health_score": 41.0,
+    "explanation": "Bearing wear (92% confidence)",
+    "top_factors": json.dumps(
+        [{"feature": "vibration_rms", "label": "Vibration RMS", "value": 6.85, "impact": 0.41}]
+    ),
+}
+
+
+def test_prediction_endpoint(client: TestClient, store: FakeStore) -> None:
+    store.predictions["motor-2"] = PREDICTION_ROW
+    body = client.get("/api/v1/motors/motor-2/prediction").json()
+    assert body["fault_class"] == "bearing_wear"
+    assert body["top_factors"][0]["label"] == "Vibration RMS"
+    assert client.get("/api/v1/motors/motor-1/prediction").status_code == 404
+
+
+def test_healthy_prediction_without_rul(client: TestClient, store: FakeStore) -> None:
+    row = {k: v for k, v in PREDICTION_ROW.items() if k != "rul_hours"} | {"top_factors": None}
+    store.predictions["motor-2"] = row
+    body = client.get("/api/v1/motors/motor-2/prediction").json()
+    assert body["rul_hours"] is None
+    assert body["top_factors"] == []
+
+
+def test_history_picks_a_bin_size_and_validates_input(client: TestClient, store: FakeStore) -> None:
+    body = client.get("/api/v1/motors/motor-1/history?metric=vibration&minutes=60").json()
+    assert body["bin_s"] == 20  # 60 min / 180 points
+    assert len(body["points"]) == 2
+    assert store.history_calls == [("motor-1", "vibration", 60, 20)]
+    assert client.get("/api/v1/motors/motor-1/history?metric=pressure").status_code == 422
+    assert client.get("/api/v1/motors/motor-1/history?metric=load&minutes=0").status_code == 422
+    assert client.get("/api/v1/motors/motor-1/history?metric=load&minutes=9999").status_code == 422
+
+
+def test_overview_combines_values_and_predictions(client: TestClient, store: FakeStore) -> None:
+    store.rows = {
+        "motor-1": [row("load", 60.0, "percent", 1)],
+        "motor-2": [row("load", 70.0, "percent", 1)],
+    }
+    store.predictions["motor-2"] = PREDICTION_ROW
+    motors = client.get("/api/v1/overview").json()["motors"]
+    assert [m["device_id"] for m in motors] == ["motor-1", "motor-2"]
+    assert motors[0]["prediction"] is None
+    assert motors[1]["prediction"]["health_score"] == 41.0
