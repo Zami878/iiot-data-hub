@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "Metric": {
+      "enum": [
+        "temperature",
+        "vibration",
+        "current",
+        "speed",
+        "load"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "Quality": {
+      "description": "How much to trust a value (an idea borrowed from OPC UA status codes).",
+      "enum": [
+        "good",
+        "stale",
+        "bad"
+      ],
+      "title": "Quality",
+      "type": "string"
+    },
+    "SourceProtocol": {
+      "enum": [
+        "mqtt",
+        "modbus",
+        "opcua"
+      ],
+      "title": "SourceProtocol",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One measured value from one device at one moment.",
+  "properties": {
+    "device_id": {
+      "examples": [
+        "motor-1"
+      ],
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "title": "Device Id",
+      "type": "string"
+    },
+    "metric": {
+      "$ref": "#/$defs/Metric"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality",
+      "default": "good"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "source_protocol": {
+      "$ref": "#/$defs/SourceProtocol"
+    },
+    "ts": {
+      "description": "Measurement time, timezone-aware, stored as UTC",
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    },
+    "value": {
+      "title": "Value",
+      "type": "number"
+    }
+  },
+  "required": [
+    "device_id",
+    "metric",
+    "value",
+    "unit",
+    "ts",
+    "source_protocol"
+  ],
+  "title": "Reading",
+  "type": "object"
+}
