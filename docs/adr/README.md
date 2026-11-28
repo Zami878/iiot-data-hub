@@ -18,6 +18,8 @@ except to change their status; a changed decision gets a new ADR that supersedes
 | [007](007-event-driven-data-path.md) | Event-driven data path with an explicit edge/core boundary | accepted | architecture |
 | [008](008-prototype-scope.md) | Build a complete prototype, not a production system | accepted | scope |
 | [009](009-protocol-libraries.md) | pymodbus and asyncua for Modbus TCP and OPC UA | accepted | D4, D9 |
+| [010](010-ml-stack.md) | scikit-learn + LightGBM + SHAP, versioned model files | accepted | D8 |
+| [011](011-analytics-pipeline.md) | Analytics pipeline over MQTT: readings → features → predictions | accepted | refines 007 |
 
 "Provisional" means the decision stands, but a named open question could overturn it
 cheaply; the ADR says what that question is.
