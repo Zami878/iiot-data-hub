@@ -85,6 +85,7 @@ jobs:
           image-ref: iiot/simulator:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan device-layer image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -92,6 +93,7 @@ jobs:
           image-ref: iiot/device-layer:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan api-gateway image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -99,6 +101,7 @@ jobs:
           image-ref: iiot/api-gateway:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan feature-service image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -106,6 +109,7 @@ jobs:
           image-ref: iiot/feature-service:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan ml-service image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -113,6 +117,7 @@ jobs:
           image-ref: iiot/ml-service:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan dashboard image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -120,6 +125,7 @@ jobs:
           image-ref: iiot/dashboard:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan mcp-server image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -127,6 +133,7 @@ jobs:
           image-ref: iiot/mcp-server:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
       - name: Scan agent image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -134,4 +141,5 @@ jobs:
           image-ref: iiot/agent:dev
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          scanners: vuln # image scan = known CVEs; secrets are scanned in our code by gitleaks
           exit-code: "1"
