@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from device_layer.registry import ModbusDevice, OpcUaDevice, Registry, load_registry
+from iiot_common.registry import ModbusDevice, OpcUaDevice, Registry, load_registry
 
-COMPOSE_REGISTRY = Path(__file__).resolve().parents[3] / "deploy/compose/device-layer/devices.yaml"
+COMPOSE_REGISTRY = Path(__file__).resolve().parents[3] / "deploy/compose/registry/devices.yaml"
 
 LOAD_REGISTER = {"metric": "load", "address": 4, "type": "uint16", "scale": 0.1}
 MODBUS: dict[str, object] = {
@@ -28,6 +28,7 @@ def test_the_deployed_registry_is_valid() -> None:
     registry = load_registry(COMPOSE_REGISTRY)
     assert [d.device_id for d in registry.modbus()] == ["motor-2"]
     assert [d.device_id for d in registry.opcua()] == ["motor-3"]
+    assert registry.device_ids() == ["motor-1", "motor-2", "motor-3"]
 
 
 def test_protocol_selects_the_device_type() -> None:

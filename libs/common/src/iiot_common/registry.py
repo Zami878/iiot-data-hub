@@ -1,8 +1,12 @@
-"""Device registry: which industrial devices exist and how to read them, loaded from YAML.
+"""Device registry: the plant's list of devices and how to read them, loaded from YAML.
 
-Onboarding a Modbus or OPC UA device means adding an entry here, not writing code. Each entry
-is validated when the Device Layer starts, so a typo fails loudly at startup instead of
-producing wrong data later. (MQTT devices identify themselves by topic and need no entry.)
+It is the single source of truth for "which motors exist":
+- the Device Layer reads it to know which Modbus/OPC UA devices to poll or subscribe to;
+- the API reads it to list the plant's motors, so a motor that stops reporting still shows up
+  (as "no data") and data from an unknown source never appears as a plant motor.
+
+Onboarding a device means adding an entry here, not writing code. Each entry is validated at
+startup, so a typo fails loudly instead of producing wrong data later.
 
 Example:
 
@@ -79,7 +83,14 @@ class OpcUaDevice(_Strict):
     nodes: list[NodeSpec] = Field(min_length=1)
 
 
-DeviceSpec = Annotated[ModbusDevice | OpcUaDevice, Field(discriminator="protocol")]
+class MqttDevice(_Strict):
+    """MQTT devices push to devices/{id}/telemetry; the entry only says the device exists."""
+
+    device_id: str = Field(pattern=ID_PATTERN)
+    protocol: Literal["mqtt"]
+
+
+DeviceSpec = Annotated[MqttDevice | ModbusDevice | OpcUaDevice, Field(discriminator="protocol")]
 
 
 class Registry(_Strict):
@@ -91,6 +102,9 @@ class Registry(_Strict):
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate device_id in registry")
         return self
+
+    def device_ids(self) -> list[str]:
+        return [d.device_id for d in self.devices]
 
     def modbus(self) -> list[ModbusDevice]:
         return [d for d in self.devices if isinstance(d, ModbusDevice)]

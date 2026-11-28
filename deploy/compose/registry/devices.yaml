@@ -3,6 +3,10 @@
 # tests/contract checks this file against the simulator's register map and node names.
 
 devices:
+  # MQTT: the device pushes; the entry registers it as part of the plant.
+  - device_id: motor-1
+    protocol: mqtt
+
   # Modbus TCP: polled. Register map = the simulator's "firmware" (simulator/registers.py).
   - device_id: motor-2
     protocol: modbus
