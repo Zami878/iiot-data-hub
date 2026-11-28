@@ -1,5 +1,38 @@
 {
   "$defs": {
+    "Factor": {
+      "additionalProperties": false,
+      "description": "One input that pushed the prediction, from SHAP (see ADR-010).",
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "impact": {
+          "description": "how much it pushed towards the predicted class",
+          "title": "Impact",
+          "type": "number"
+        },
+        "label": {
+          "description": "human-readable name, e.g. 'Vibration RMS'",
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "description": "the feature's value in this window",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "feature",
+        "label",
+        "value",
+        "impact"
+      ],
+      "title": "Factor",
+      "type": "object"
+    },
     "FaultClass": {
       "enum": [
         "none",
@@ -89,6 +122,14 @@
       "minimum": 0,
       "title": "Severity Level",
       "type": "number"
+    },
+    "top_factors": {
+      "items": {
+        "$ref": "#/$defs/Factor"
+      },
+      "maxItems": 10,
+      "title": "Top Factors",
+      "type": "array"
     },
     "ts": {
       "description": "end of the feature window this prediction is for",
