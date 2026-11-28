@@ -1,6 +1,6 @@
 # ADR-004: Compose locally, Kustomize on kind and k3s later
 
-Status: accepted
+Status: accepted (depth reduced by ADR-008: Kubernetes is a stretch goal)
 Date: 2026-11-29
 Decision owner: project owner
 

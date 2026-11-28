@@ -1,6 +1,6 @@
 # ADR-003: Own lightweight edge runtime (the Device Layer)
 
-Status: accepted (provisional, see "Open question")
+Status: accepted (no specific platform was required; we build our own)
 Date: 2026-11-29
 Decision owner: project owner (asked "is it good?", accepted the recommendation)
 
