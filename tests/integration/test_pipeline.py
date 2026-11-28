@@ -201,6 +201,41 @@ def test_assistant_endpoint_is_wired_through_the_dashboard() -> None:
     assert response.status_code == 422, response.text
 
 
+def test_injected_fault_gets_a_prescription_with_parts() -> None:
+    """Fault -> model -> CMMS rules: an urgent prescription with actions and stock-checked parts."""
+    auth = {"Authorization": f"Bearer {os.environ['SIM_CONTROL_TOKEN']}"}
+    fault = {"device_id": "motor-2", "type": "bearing_wear", "severity": 1.0, "ramp_s": 60}
+
+    def prescribed() -> dict[str, Any] | None:
+        response = get("/api/v1/motors/motor-2/prescription")
+        if response.status_code != 200:
+            return None
+        body: dict[str, Any] = response.json()
+        return body if body["fault"] == "bearing_wear" else None
+
+    try:
+        assert (
+            httpx.post(SIMULATOR + "/faults", json=fault, headers=auth, timeout=5).status_code
+            == 201
+        )
+        rx = eventually(prescribed, timeout_s=150, interval_s=2)
+    finally:
+        httpx.delete(SIMULATOR + "/faults/motor-2", headers=auth, timeout=5)
+    assert rx["urgency"] in {"urgent", "high"}
+    assert rx["actions"] and rx["downtime_hours"] > 0
+    assert {p["sku"] for p in rx["parts"]} == {"BRG-6309-2RS", "GRS-LIX-400"}
+
+
+def test_maintenance_endpoints_answer_through_the_dashboard() -> None:
+    dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
+    parts = httpx.get(f"{dashboard}/api/v1/parts", timeout=10).json()
+    assert {"BRG-6309-2RS", "CON-3P-25"} <= {p["sku"] for p in parts}
+    assert httpx.get(f"{dashboard}/api/v1/tickets", timeout=10).status_code == 200
+    # an unknown proposal can't be approved (and nothing is written)
+    missing = httpx.post(f"{dashboard}/api/v1/agent/proposals/P-00000000/approve", timeout=10)
+    assert missing.status_code == 409
+
+
 def test_fault_api_requires_the_token() -> None:
     fault = {"device_id": "motor-2", "type": "overheating", "severity": 1.0, "ramp_s": 0}
     assert httpx.post(SIMULATOR + "/faults", json=fault, timeout=5).status_code == 401
