@@ -1,0 +1,136 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { Kpis } from "./components/Kpis";
+import { MotorDetail } from "./components/MotorDetail";
+import { MotorTable } from "./components/MotorTable";
+import { PredictionPanel } from "./components/PredictionPanel";
+import { fetchHistory, fetchOverview } from "./lib/api";
+import { formatAge, motorStatus, sortMotors } from "./lib/format";
+import { useTheme } from "./lib/theme";
+import { useNow } from "./lib/useNow";
+
+const RANGES = [
+  { minutes: 15, label: "15m" },
+  { minutes: 60, label: "1h" },
+  { minutes: 1440, label: "24h" },
+];
+
+function SunIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
+  );
+}
+
+export function App() {
+  const [theme, toggleTheme] = useTheme();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState(15);
+  const now = useNow();
+
+  const overview = useQuery({ queryKey: ["overview"], queryFn: ({ signal }) => fetchOverview(signal), refetchInterval: 2000 });
+  const motors = sortMotors(overview.data?.motors ?? []);
+  const current = motors.find((m) => m.device_id === selected) ?? motors[0];
+
+  // 15-minute vibration trend per motor for the table's sparklines
+  const trends = useQueries({
+    queries: motors.map((m) => ({
+      queryKey: ["history", m.device_id, "vibration", 15],
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchHistory(m.device_id, "vibration", 15, signal),
+      refetchInterval: 10_000,
+    })),
+  });
+  const vibrationTrend = Object.fromEntries(motors.map((m, i) => [m.device_id, trends[i]?.data?.points.map((p) => p.v) ?? []]));
+
+  const attention = motors.filter((m) => ["critical", "watch"].includes(motorStatus(m))).length;
+  const updatedAgo = overview.dataUpdatedAt ? Math.max(0, (now - overview.dataUpdatedAt) / 1000) : null;
+  const liveState = overview.isError ? "down" : updatedAgo !== null && updatedAgo < 6 ? "live" : "stale";
+  const liveText = overview.isError
+    ? "API unreachable, retrying"
+    : updatedAgo === null
+      ? "Connecting…"
+      : `Live · updated ${formatAge(updatedAgo)}`;
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="brand">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+            <rect x="1" y="1" width="26" height="26" rx="7" fill="var(--text)" />
+            <path d="M8 18 L12 12 L16 15 L20 9" stroke="var(--surface)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="brand-name">IIoT Data Hub</span>
+          <span className="brand-sep" aria-hidden="true" />
+          <span className="muted">Plant 1 <span className="faint">/</span> Line A</span>
+        </div>
+        <div className="topbar-right">
+          <span className="live" role="status">
+            <span className="live-dot" data-state={liveState} aria-hidden="true" />
+            <span className="num">{liveText}</span>
+          </span>
+          <button type="button" className="btn" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="layout">
+        <nav className="sidenav" aria-label="Main">
+          <a className="navlink" href="#overview" aria-current="page">Overview</a>
+          <span className="navlink" aria-disabled="true">
+            Alerts {attention > 0 && <span className="count-badge num" aria-label={`${attention} motors need attention`}>{attention}</span>}
+          </span>
+          <span className="navlink" aria-disabled="true">Maintenance <span className="faint" style={{ fontSize: 11 }}>soon</span></span>
+          <span className="navlink" aria-disabled="true">Assistant <span className="faint" style={{ fontSize: 11 }}>soon</span></span>
+        </nav>
+
+        <main className="main" id="overview">
+          <div className="page-head">
+            <div>
+              <h1>Overview</h1>
+              <p>{motors.length} motors on Line A · readings every second, predictions every 10 s</p>
+            </div>
+            <div className="segmented" role="group" aria-label="Time range for charts">
+              {RANGES.map((r) => (
+                <button key={r.minutes} type="button" aria-pressed={minutes === r.minutes} onClick={() => setMinutes(r.minutes)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {overview.isError && !overview.data && (
+            <div className="banner" role="alert">The API is not reachable. Is the stack running (<code>make up</code>)?</div>
+          )}
+
+          {overview.data && motors.length === 0 && (
+            <div className="card empty-state">No motors are reporting yet. Data appears a few seconds after the simulator starts.</div>
+          )}
+
+          {motors.length > 0 && current && (
+            <>
+              <Kpis motors={motors} />
+              <MotorTable motors={motors} selected={current.device_id} onSelect={setSelected} vibrationTrend={vibrationTrend} />
+              <div className="detail-grid">
+                <MotorDetail motor={current} minutes={minutes} />
+                <PredictionPanel motor={current} />
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+    </>
+  );
+}
