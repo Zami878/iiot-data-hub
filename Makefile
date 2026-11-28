@@ -1,7 +1,7 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
 COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
 
-.PHONY: help sync lint fmt typecheck test check contracts env up down clean logs ps fault repair train test-integration
+.PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -23,7 +23,16 @@ typecheck: ## Static type checks
 test: ## Unit tests (no containers needed)
 	uv run pytest
 
-check: lint typecheck test ## Everything CI runs before containers
+check: lint typecheck test ## Everything CI runs before containers (Python)
+
+ui-check: ## Dashboard lint, types, tests and build
+	cd frontend && npm ci --no-audit --no-fund && npm run lint && npm run typecheck && npm test && npm run build
+
+ui-dev: ## Dashboard dev server with hot reload on http://127.0.0.1:5173 (needs make up)
+	cd frontend && npm run dev
+
+screenshots: ## Screenshots of the running dashboard (light/dark, desktop/phone) into docs/design
+	cd frontend && node scripts/screenshot.mjs
 
 contracts: ## Regenerate JSON Schemas in /contracts from the code
 	uv run python -m iiot_common.contracts contracts
@@ -37,7 +46,7 @@ up: env ## Build and start the whole stack, wait until every service is healthy
 	$(COMPOSE) up --detach --wait mqtt-auth mosquitto
 	$(COMPOSE) kill --signal HUP mosquitto
 	$(COMPOSE) up --detach --build --wait --wait-timeout 180
-	@printf '\nStack is up:  page http://127.0.0.1:8000   API docs http://127.0.0.1:8000/docs\n'
+	@printf '\nStack is up:  dashboard http://127.0.0.1:8080   API docs http://127.0.0.1:8000/docs\n'
 
 down: ## Stop the stack (keeps data volumes)
 	$(COMPOSE) down

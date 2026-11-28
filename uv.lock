@@ -460,12 +460,14 @@ source = { editable = "libs/common" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.12" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

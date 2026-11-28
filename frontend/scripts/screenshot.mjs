@@ -1,0 +1,19 @@
+// Screenshots of the running dashboard in light and dark mode, for design review.
+// Usage: node scripts/screenshot.mjs [url] [out-dir]
+import { chromium } from "@playwright/test";
+
+const url = process.argv[2] ?? "http://127.0.0.1:8080";
+const out = process.argv[3] ?? "../docs/design/screenshots";
+const browser = await chromium.launch();
+for (const theme of ["light", "dark"]) {
+  for (const [name, width] of [["desktop", 1440], ["phone", 390]]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
+    await page.goto(url);
+    await page.getByRole("table").waitFor();
+    await page.waitForTimeout(2500); // let charts and sparklines load
+    await page.screenshot({ path: `${out}/dashboard-${theme}-${name}.png`, fullPage: true });
+    await page.close();
+  }
+}
+await browser.close();
+console.log(`saved to ${out}`);
