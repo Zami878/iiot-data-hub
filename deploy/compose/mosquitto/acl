@@ -1,10 +1,21 @@
-# Topic access per MQTT user. Anything not listed is denied.
-# "+" matches exactly one topic level.
+# Topic access per MQTT user (least privilege). Anything not listed is denied.
+# "+" matches exactly one topic level. Pipeline topics are described in ADR-011.
 
 # The simulator only publishes device telemetry.
 user simulator
 topic write devices/+/telemetry
 
-# The Device Layer only reads device telemetry.
+# The Device Layer reads device telemetry and republishes canonical readings.
 user device-layer
 topic read devices/+/telemetry
+topic write iiot/v1/readings/+
+
+# The feature service turns readings into features.
+user feature-service
+topic read iiot/v1/readings/+
+topic write iiot/v1/features/+
+
+# The ML service turns features into predictions.
+user ml-service
+topic read iiot/v1/features/+
+topic write iiot/v1/predictions/+

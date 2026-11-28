@@ -32,6 +32,10 @@ env: ## Generate .env and secrets/ with random credentials (never overwrites)
 	python3 scripts/gen_env.py
 
 up: env ## Build and start the whole stack, wait until every service is healthy
+	@# Regenerate broker logins first; HUP makes a running Mosquitto re-read passwords and ACLs
+	@# (a long-running broker would otherwise keep old credentials and refuse new services).
+	$(COMPOSE) up --detach --wait mqtt-auth mosquitto
+	$(COMPOSE) kill --signal HUP mosquitto
 	$(COMPOSE) up --detach --build --wait --wait-timeout 180
 	@printf '\nStack is up:  page http://127.0.0.1:8000   API docs http://127.0.0.1:8000/docs\n'
 

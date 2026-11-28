@@ -27,6 +27,8 @@ services:
     environment:
       SIM_MQTT_PASSWORD: ${SIM_MQTT_PASSWORD:?run make env}
       DL_MQTT_PASSWORD: ${DL_MQTT_PASSWORD:?run make env}
+      FS_MQTT_PASSWORD: ${FS_MQTT_PASSWORD:?run make env}
+      ML_MQTT_PASSWORD: ${ML_MQTT_PASSWORD:?run make env}
     command:
       - sh
       - -c
@@ -35,6 +37,8 @@ services:
         rm -f /auth/passwd && touch /auth/passwd
         mosquitto_passwd -b /auth/passwd simulator "$$SIM_MQTT_PASSWORD"
         mosquitto_passwd -b /auth/passwd device-layer "$$DL_MQTT_PASSWORD"
+        mosquitto_passwd -b /auth/passwd feature-service "$$FS_MQTT_PASSWORD"
+        mosquitto_passwd -b /auth/passwd ml-service "$$ML_MQTT_PASSWORD"
         chown mosquitto:mosquitto /auth/passwd && chmod 0700 /auth/passwd
     volumes:
       - mqtt-auth:/auth
@@ -48,8 +52,9 @@ services:
     ports:
       - "127.0.0.1:1883:1883"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      # Mount the directory, not single files: a file mount keeps pointing at the old file
+      # after an editor replaces it, so ACL changes would silently not apply.
+      - ./mosquitto:/mosquitto/config:ro
       - mqtt-auth:/mosquitto/auth:ro
       - mqtt-data:/mosquitto/data
     healthcheck:
@@ -151,6 +156,33 @@ services:
       DL_LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  feature-service:
+    <<: *python-service
+    image: iiot/feature-service:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: feature-service }
+    command: ["feature-service"]
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      influx-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8003:8003" # stats only
+    environment:
+      FS_MQTT_HOST: mosquitto
+      FS_MQTT_PASSWORD: ${FS_MQTT_PASSWORD:?run make env}
+      FS_INFLUX_URL: http://influxdb:8181
+      FS_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      FS_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/readyz', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 20
