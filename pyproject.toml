@@ -5,7 +5,7 @@ name = "iiot-data-hub"
 version = "0.1.0"
 description = "IIoT Data Hub prototype (workspace root, not a package)"
 requires-python = ">=3.14,<3.15"
-dependencies = ["iiot-common", "simulator", "device-layer", "api-gateway"]
+dependencies = ["iiot-common", "simulator", "device-layer", "api-gateway", "feature-service"]
 
 [dependency-groups]
 dev = [
@@ -25,9 +25,10 @@ iiot-common = { workspace = true }
 simulator = { workspace = true }
 device-layer = { workspace = true }
 api-gateway = { workspace = true }
+feature-service = { workspace = true }
 
 [tool.uv.workspace]
-members = ["libs/*", "services/simulator", "services/device-layer", "services/api-gateway"]
+members = ["libs/*", "services/simulator", "services/device-layer", "services/api-gateway", "services/feature-service"]
 
 [tool.ruff]
 line-length = 100
@@ -38,7 +39,7 @@ target-version = "py314"
 select = ["E", "F", "I", "B", "UP", "S", "N", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway"]
+known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway", "feature_service"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, dummy secrets, non-crypto random
@@ -48,7 +49,7 @@ known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway"]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["libs/common/src", "services/simulator/src", "services/device-layer/src", "services/api-gateway/src"]
+mypy_path = ["libs/common/src", "services/simulator/src", "services/device-layer/src", "services/api-gateway/src", "services/feature-service/src"]
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
