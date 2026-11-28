@@ -1,5 +1,11 @@
 # IIoT Data Hub: Project Guide for Claude Code
 
+> **⭐ SCOPE FIRST: read [ADR-008](docs/adr/008-prototype-scope.md) before anything else.**
+> This is a **complete prototype** (pre-intern project), not a production system. ADR-008 overrides
+> the production "definition of done" in section 3 and the milestones in section 6: every part of
+> the problem statement must work end to end with tests, CI, basic security and docs; Kubernetes,
+> CD, signing, TLS, tracing and load tests are stretch goals only. Current progress: `docs/STATUS.md`.
+
 > Save this file at the repo root as `CLAUDE.md` (or keep it as `PROJECT_GUIDE.md` and import it from `CLAUDE.md`) so every Claude Code session loads it automatically.
 > Optionally save the team's reference architecture image at `docs/architecture/reference-architecture.png`. It is a useful side reference for ideas and vocabulary, not a spec. The problem statement in section 1 defines scope, and we design our own architecture.
 
