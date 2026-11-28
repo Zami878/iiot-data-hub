@@ -235,6 +235,7 @@ services:
       - ./registry/devices.yaml:/etc/iiot/devices.yaml:ro # the plant's motor list
     environment:
       API_REGISTRY_PATH: /etc/iiot/devices.yaml
+      API_AGENT_URL: http://agent:8005
       API_INFLUX_URL: http://influxdb:8181
       API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
       API_LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -264,11 +265,65 @@ services:
       timeout: 3s
       retries: 10
 
+  # MCP server: read-only plant tools for the assistant (ADR-013). Internal network only.
+  mcp-server:
+    <<: *python-service
+    image: iiot/mcp-server:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: mcp-server }
+    command: ["mcp-server"]
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    environment:
+      MCP_API_URL: http://api-gateway:8000
+      MCP_ML_URL: http://ml-service:8004
+      MCP_TOKEN: ${AGENT_MCP_TOKEN:?run make env}
+      MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8006/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The assistant: Claude + MCP tools, bounded and audited (ADR-013). Reached via the gateway.
+  # Without an API key in .env it runs and answers "not configured".
+  agent:
+    <<: *python-service
+    image: iiot/agent:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: agent }
+    command: ["agent"]
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    volumes:
+      - agent-audit:/data # append-only audit log of every chat
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_MCP_URL: http://mcp-server:8006/mcp
+      AGENT_MCP_TOKEN: ${AGENT_MCP_TOKEN:?run make env}
+      AGENT_AUDIT_PATH: /data/audit.jsonl
+      AGENT_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOME: /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8005/readyz', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 20
+
 secrets:
   influx-admin-token:
     file: ../../secrets/influx-admin-token.json
 
 volumes:
+  agent-audit:
   mqtt-auth:
   mqtt-data:
   influx-data:

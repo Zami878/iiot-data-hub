@@ -1,7 +1,7 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
 COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
 
-.PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train test-integration
+.PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train eval-llm test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -76,6 +76,9 @@ repair: ## Clear the fault on a motor, e.g. make repair MOTOR=motor-3
 
 train: ## Retrain the models from simulated episodes, e.g. make train VERSION=v2
 	uv run ml-train --episodes 400 --seed 7 --version $(or $(VERSION),v1)
+
+eval-llm: ## LLM evals against the running stack (COSTS MONEY: calls Claude, ~6 questions)
+	uv run --env-file .env pytest -m llm_eval tests/llm_evals -v
 
 test-integration: ## Integration tests against the running stack (make up first)
 	uv run --env-file .env pytest -m integration tests/integration -v

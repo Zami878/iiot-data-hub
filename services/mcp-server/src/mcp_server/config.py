@@ -1,0 +1,14 @@
+"""Configuration from environment variables (prefix MCP_)."""
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="MCP_")
+
+    api_url: str = "http://localhost:8000"  # the API gateway
+    ml_url: str = "http://localhost:8004"  # the ML service (model card)
+    token: SecretStr  # clients must send "Authorization: Bearer <token>"
+    http_port: int = 8006
+    log_level: str = "INFO"

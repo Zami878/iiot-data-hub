@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { Assistant } from "./components/Assistant";
 import { Kpis } from "./components/Kpis";
 import { MotorDetail } from "./components/MotorDetail";
 import { MotorTable } from "./components/MotorTable";
@@ -33,7 +34,25 @@ function MoonIcon() {
   );
 }
 
+type View = "overview" | "assistant";
+
+function viewFromHash(): View {
+  return window.location.hash === "#assistant" ? "assistant" : "overview";
+}
+
+/** The current view follows the URL hash, so links and the back button work. */
+function useView(): View {
+  const [view, setView] = useState<View>(viewFromHash);
+  useEffect(() => {
+    const onChange = () => setView(viewFromHash());
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return view;
+}
+
 export function App() {
+  const view = useView();
   const [theme, toggleTheme] = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(15);
@@ -88,15 +107,27 @@ export function App() {
 
       <div className="layout">
         <nav className="sidenav" aria-label="Main">
-          <a className="navlink" href="#overview" aria-current="page">Overview</a>
+          <a className="navlink" href="#overview" aria-current={view === "overview" ? "page" : undefined}>Overview</a>
           <span className="navlink" aria-disabled="true">
             Alerts {attention > 0 && <span className="count-badge num" aria-label={`${attention} motors need attention`}>{attention}</span>}
           </span>
           <span className="navlink" aria-disabled="true">Maintenance <span className="faint" style={{ fontSize: 11 }}>soon</span></span>
-          <span className="navlink" aria-disabled="true">Assistant <span className="faint" style={{ fontSize: 11 }}>soon</span></span>
+          <a className="navlink" href="#assistant" aria-current={view === "assistant" ? "page" : undefined}>Assistant</a>
         </nav>
 
-        <main className="main" id="overview">
+        <main className="main" id="main">
+          {view === "assistant" ? (
+            <>
+              <div className="page-head">
+                <div>
+                  <h1>Assistant</h1>
+                  <p>Ask about the motors in plain language. Answers come from live plant data.</p>
+                </div>
+              </div>
+              <Assistant />
+            </>
+          ) : (
+          <>
           <div className="page-head">
             <div>
               <h1>Overview</h1>
@@ -128,6 +159,8 @@ export function App() {
                 <PredictionPanel motor={current} />
               </div>
             </>
+          )}
+          </>
           )}
         </main>
       </div>
