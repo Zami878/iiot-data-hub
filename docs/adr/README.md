@@ -13,7 +13,7 @@ except to change their status; a changed decision gets a new ADR that supersedes
 | [002](002-mqtt-broker.md) | Eclipse Mosquitto as the MQTT broker | accepted | D2 |
 | [003](003-edge-runtime.md) | Own lightweight edge runtime (Device Layer) | accepted | D3 |
 | [004](004-deployment-target.md) | Compose locally, Kustomize on kind/k3s later | accepted, Kubernetes now stretch (008) | D13 |
-| [005](005-time-series-database.md) | InfluxDB 3 Core, verified by a spike in M0 | accepted (provisional) | D5 |
+| [005](005-time-series-database.md) | InfluxDB 3 Core, verified by a spike in M0 | accepted (spike passed) | D5 |
 | [006](006-ci-cd-platform.md) | GitHub Actions, GHCR and cosign | accepted, signing now stretch (008) | D14 |
 | [007](007-event-driven-data-path.md) | Event-driven data path with an explicit edge/core boundary | accepted | architecture |
 | [008](008-prototype-scope.md) | Build a complete prototype, not a production system | accepted | scope |
