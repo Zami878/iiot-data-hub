@@ -1,0 +1,124 @@
+{
+  "version": "v1",
+  "created_at": "2026-11-28T21:18:00+00:00",
+  "git_commit": "562f241",
+  "features": [
+    "temperature_mean",
+    "temperature_std",
+    "temperature_min",
+    "temperature_max",
+    "temperature_slope",
+    "vibration_mean",
+    "vibration_std",
+    "vibration_min",
+    "vibration_max",
+    "vibration_slope",
+    "current_mean",
+    "current_std",
+    "current_min",
+    "current_max",
+    "current_slope",
+    "speed_mean",
+    "speed_std",
+    "speed_min",
+    "speed_max",
+    "speed_slope",
+    "load_mean",
+    "load_std",
+    "load_min",
+    "load_max",
+    "load_slope",
+    "vibration_rms",
+    "vibration_p2p",
+    "vibration_kurtosis"
+  ],
+  "classes": [
+    "none",
+    "bearing_wear",
+    "overheating",
+    "imbalance",
+    "electrical"
+  ],
+  "data": {
+    "source": "simulator physics model (services/simulator), not real motors",
+    "episodes": 400,
+    "seed": 7,
+    "windows": 161786,
+    "train_windows": 134616,
+    "test_windows": 27170,
+    "split": "by episode, 80/20",
+    "window_s": 60,
+    "hop_s": 10,
+    "fault_ramp": "log-uniform 2 min to 6 h; 25 % of episodes stay healthy",
+    "label_threshold_effect": 0.05
+  },
+  "anomaly_scaling": {
+    "healthy_median": 0.44551866063097884,
+    "fault_p90": 0.600793707422179
+  },
+  "metrics_test": {
+    "fault_class_macro_f1": 0.9367,
+    "fault_class_accuracy": 0.9348,
+    "confusion_matrix": {
+      "labels": [
+        "none",
+        "bearing_wear",
+        "overheating",
+        "imbalance",
+        "electrical"
+      ],
+      "rows_true_cols_predicted": [
+        [
+          8222,
+          264,
+          114,
+          17,
+          14
+        ],
+        [
+          677,
+          5399,
+          15,
+          301,
+          0
+        ],
+        [
+          93,
+          23,
+          1986,
+          0,
+          0
+        ],
+        [
+          84,
+          78,
+          0,
+          3611,
+          0
+        ],
+        [
+          88,
+          2,
+          0,
+          1,
+          6181
+        ]
+      ]
+    },
+    "severity_mae": 0.0355,
+    "rul_mae_hours": 0.5785,
+    "rul_median_abs_error_hours": 0.296,
+    "anomaly_auc_healthy_vs_severity_gt_0_3": 0.8882
+  },
+  "limitations": [
+    "Trained only on simulated physics; accuracy on real motors is unknown.",
+    "One fault at a time; combined faults were never seen in training.",
+    "RUL means time until the simulated fault reaches full severity, not a certified failure time."
+  ],
+  "sha256": {
+    "classifier.txt": "8f721e0e8bd1235c3bc5f356bc74c867dd0469e225d465ffb29dfba9c17cb119",
+    "severity.txt": "ce0369f6dd68298cb6b8fae3d94fba595e1b28ac0f688c76dbe47aa280930dbe",
+    "rul.txt": "14b2964b53c30729c5f3bc2e7235e106d93d05ea9034ab752ef67771ddd6c2b8",
+    "anomaly.joblib": "ee2593f1ccc2ffbf3c13371f7db87d5e45e935a630747dda8b4a18fd6b6ba5f0"
+  }
+}
