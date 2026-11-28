@@ -1,9 +1,8 @@
 import random
 
+from iiot_common.features import FEATURE_NAMES
 from ml_training.dataset import Row, episode, generate
 from ml_training.train import split_by_episode
-
-from iiot_common.features import FEATURE_NAMES
 
 
 def test_generation_is_reproducible() -> None:
