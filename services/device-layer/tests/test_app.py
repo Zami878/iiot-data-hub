@@ -16,4 +16,8 @@ def test_liveness_answers_even_when_dependencies_are_down() -> None:
         assert client.get("/healthz").status_code == 200
         ready = client.get("/readyz")
         assert ready.status_code == 503
-        assert ready.json() == {"mqtt_connected": False, "database_reachable": False}
+        assert ready.json() == {
+            "mqtt_connected": False,
+            "publisher_connected": False,
+            "database_reachable": False,
+        }
