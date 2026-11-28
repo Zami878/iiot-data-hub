@@ -4,6 +4,7 @@ import json
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -89,3 +90,22 @@ def test_helpers() -> None:
     assert severity_bucket(0.2) is Severity.LOW
     assert severity_bucket(0.5) is Severity.MEDIUM
     assert severity_bucket(0.9) is Severity.HIGH
+
+
+def test_unsure_fault_predictions_are_reported_as_none(
+    bundle: ModelBundle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 55 % bearing-wear guess on a healthy motor must not raise an alarm."""
+    import numpy as np
+
+    unsure = np.array([[0.40, 0.55, 0.02, 0.02, 0.01]])
+    original = bundle.classifier.predict  # SHAP calls predict with extra arguments: pass those on
+
+    def fake_predict(x: Any, **kwargs: Any) -> Any:
+        return original(x, **kwargs) if kwargs else unsure
+
+    monkeypatch.setattr(bundle.classifier, "predict", fake_predict)
+    p = bundle.predict(simulated_vector(None, 0))
+    assert p.fault_class is FaultClass.NONE
+    assert p.fault_probability == pytest.approx(0.40)
+    assert p.rul_hours is None
