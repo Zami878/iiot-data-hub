@@ -22,8 +22,17 @@ FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd3190
 ARG SERVICE
 LABEL org.opencontainers.image.source="https://github.com/Zami878/iiot-data-hub" \
       org.opencontainers.image.title="${SERVICE}"
-# Run as an unprivileged user, never as root.
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+# 1. Apply Debian security updates: the official base image can lag behind fixes
+#    (found by the Trivy scan in CI, e.g. CVE-2026-124851 in libzstd1).
+# 2. Remove pip: a running service never installs packages, and pip's bundled copies of
+#    urllib3/msgpack/setuptools were flagged by the scan despite our code not using them.
+# 3. Run as an unprivileged user, never as root.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.14/ensurepip \
+    && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1
 USER 10001
