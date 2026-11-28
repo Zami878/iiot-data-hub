@@ -1,0 +1,33 @@
+# Architecture Decision Records
+
+An ADR records one significant design decision: the context, the options we weighed,
+what we chose, and when we would revisit it. ADRs are never edited after acceptance
+except to change their status; a changed decision gets a new ADR that supersedes the old one.
+
+| ADR | Title | Status | Guide ref |
+|---|---|---|---|
+| [001](001-repo-and-language.md) | Python monorepo on a uv workspace | accepted | D1 |
+| [002](002-mqtt-broker.md) | Eclipse Mosquitto as the MQTT broker | accepted | D2 |
+| [003](003-edge-runtime.md) | Own lightweight edge runtime (Device Layer) | accepted (provisional) | D3 |
+| [004](004-deployment-target.md) | Compose locally, Kustomize on kind/k3s later | accepted | D13 |
+| [005](005-time-series-database.md) | InfluxDB 3 Core, verified by a spike in M0 | accepted (provisional) | D5 |
+| [006](006-ci-cd-platform.md) | GitHub Actions, GHCR and cosign | accepted | D14 |
+| [007](007-event-driven-data-path.md) | Event-driven data path with an explicit edge/core boundary | accepted | architecture |
+
+"Provisional" means the decision stands, but a named open question could overturn it
+cheaply; the ADR says what that question is.
+
+## Template
+
+```
+# ADR-NNN: <title>
+Status: proposed | accepted | superseded by ADR-XXX
+Date:
+## Context
+## Options considered (with pros/cons), labeled best-quality / balanced / simplest
+## Decision
+## Why we chose this (and why not the better or simpler alternatives)
+## When to revisit (triggers to switch, and the cost of switching)
+## Consequences (good, bad, follow-ups)
+## References (links to the sources you researched)
+```
