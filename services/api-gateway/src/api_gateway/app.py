@@ -11,13 +11,10 @@ import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Any, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi import Path as PathParam
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
 from api_gateway.config import Settings
 from api_gateway.models import (
@@ -32,10 +29,10 @@ from api_gateway.models import (
 )
 from iiot_common.messages import Factor
 from iiot_common.reading import ID_PATTERN, Metric, Quality
+from iiot_common.registry import load_registry
 from iiot_common.storage import InfluxStore, StorageError
 
 log = logging.getLogger("api_gateway")
-STATIC_DIR = Path(__file__).parent / "static"
 
 # Browser security headers. The CSP only allows scripts and styles from our own origin,
 # which blocks injected inline scripts (cross-site scripting).
@@ -121,6 +118,14 @@ def unavailable(exc: StorageError) -> HTTPException:
 
 
 def create_app(settings: Settings) -> FastAPI:
+    registry = load_registry(settings.registry_path) if settings.registry_path else None
+
+    async def plant_devices(store: ReadingQueries) -> list[str]:
+        """The registered motors (shown even when silent); without a registry, whatever reports."""
+        if registry is not None:
+            return registry.device_ids()
+        return await store.device_ids()
+
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         store = InfluxStore(
@@ -155,7 +160,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/v1/motors", tags=["motors"])
     async def list_motors(store: Store) -> MotorList:
         try:
-            return MotorList(motors=await store.device_ids())
+            return MotorList(motors=await plant_devices(store))
         except StorageError as exc:
             raise unavailable(exc) from exc
 
@@ -203,7 +208,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def overview(store: Store) -> Overview:
         """Everything the dashboard's main page needs, in one request."""
         try:
-            devices = await store.device_ids()
+            devices = await plant_devices(store)
             readings = await asyncio.gather(*(store.latest_readings(d) for d in devices))
             predictions = await asyncio.gather(*(store.latest_prediction(d) for d in devices))
         except StorageError as exc:
@@ -219,9 +224,4 @@ def create_app(settings: Settings) -> FastAPI:
             ]
         )
 
-    @app.get("/", include_in_schema=False)
-    async def index() -> FileResponse:
-        return FileResponse(STATIC_DIR / "index.html")
-
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
