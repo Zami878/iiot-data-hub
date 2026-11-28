@@ -24,12 +24,12 @@ from typing import Any
 import joblib
 import lightgbm as lgb
 import numpy as np
-from ml_service.bundle import CLASSES, FILES, ModelBundle, sha256
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import confusion_matrix, f1_score, mean_absolute_error, roc_auc_score
 
 from iiot_common.features import FEATURE_NAMES
 from iiot_common.messages import FeatureVector
+from ml_service.bundle import CLASSES, FILES, ModelBundle, sha256
 from ml_training.dataset import HOP_S, NOTICEABLE, WINDOW_S, Row, generate
 
 ROOT = Path(__file__).resolve().parents[3]
