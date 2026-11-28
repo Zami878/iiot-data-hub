@@ -14,12 +14,17 @@ ARG SERVICE
 COPY pyproject.toml uv.lock ./
 COPY libs libs
 COPY services services
+# The training package is a workspace member, so uv needs its code to resolve the workspace;
+# model files are excluded (.dockerignore) and mounted at runtime instead.
+COPY ml ml
 # --package: only this service's dependencies. --no-editable: copy our code into the venv,
 # so the final image needs nothing but /app/.venv.
 RUN uv sync --locked --no-dev --no-editable --package "${SERVICE}"
 
 FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 ARG SERVICE
+# Extra Debian packages a service needs at runtime, e.g. libgomp1 (OpenMP) for LightGBM.
+ARG APT_PACKAGES=""
 LABEL org.opencontainers.image.source="https://github.com/Zami878/iiot-data-hub" \
       org.opencontainers.image.title="${SERVICE}"
 # 1. Apply Debian security updates: the official base image can lag behind fixes
@@ -29,6 +34,7 @@ LABEL org.opencontainers.image.source="https://github.com/Zami878/iiot-data-hub"
 # 3. Run as an unprivileged user, never as root.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
+    && if [ -n "${APT_PACKAGES}" ]; then apt-get install -y --no-install-recommends ${APT_PACKAGES}; fi \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.14/ensurepip \
