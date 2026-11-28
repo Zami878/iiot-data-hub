@@ -15,8 +15,12 @@ Verified locally:
 - All three service images build, run as uid 10001, and refuse to start without their secrets.
 - Compose file validates. InfluxDB spike results are recorded in ADR-005.
 
-Verified in CI (GitHub Actions): lint, types, secret scan and unit tests.
-The compose-stack job (integration tests + Trivy scan) result: see PR #1.
+Verified in CI (GitHub Actions, run 46180443817):
+- lint, types, gitleaks secret scan, 51 unit tests: pass.
+- Full Compose stack started from scratch with fresh secrets; 8 integration tests pass
+  (fresh data for 3 motors, MQTT-to-API round trip, wrong password and anonymous refused,
+  ACL write-only/read-only rules enforced, malformed message rejected without crashing).
+- Trivy: no fixable HIGH/CRITICAL vulnerabilities in our three images.
 
 Not yet verified on this machine: `make up` and `make test-integration` (secret generation
 must be run by the owner locally; see below).
@@ -31,7 +35,7 @@ open http://127.0.0.1:8000
 
 ## Next
 
-- Finish M0: green compose-stack CI job, then merge PR #1.
+- Finish M0: owner runs `make up` locally and sees the page, then merge PR #1.
 - M1: industrial protocols (Modbus TCP and OPC UA in simulator and Device Layer, behind the
   existing adapter interface), fault injection API. Decisions D4 (protocol libraries) and
   D9 (protocol placement) get ADRs first.
