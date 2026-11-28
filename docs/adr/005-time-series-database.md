@@ -1,6 +1,6 @@
 # ADR-005: InfluxDB 3 Core, verified by a spike in M0
 
-Status: accepted (provisional until the M0 spike passes)
+Status: accepted (spike passed with one setting changed, see "Spike results")
 Date: 2026-11-29
 Decision owner: project owner (delegated the final call to Claude; to be reviewed with mentor)
 
@@ -46,6 +46,31 @@ so the rest of the code never sees the database client.
   retired; SQL in 3 Core is the more durable skill and the product's direction.
 - The risk in 3 Core is the long-range query limit. Its effect on us is uncertain (sources conflict),
   so we measure it in a one-hour spike instead of guessing.
+
+## Spike results (2026-11-29, InfluxDB 3 Core 3.12.3)
+
+Script: `scripts/spike_influx.py`. 907,200 points (7 days, 3 motors, 5 metrics, every 10 s), auth on.
+
+| Run | Setting | 7-day hourly query | Notes |
+|---|---|---|---|
+| 1 | defaults, data not yet saved to disk | 169 hours, 0.52 s | Misleading: data was still in memory |
+| 2 | defaults, forced to save immediately | **failed**: "Query would scan 432 Parquet files, exceeding the file limit" | The limit is real |
+| 3 | `--gen1-duration 1h` | server refuses to start | Only 1m, 5m or 10m allowed |
+| 4 | `--query-file-limit 2000`, saved to disk | **169 hours, 0.13 s**, server at about 470 MB RAM | Works |
+
+Other findings:
+- Latest-value query: 5 metrics in 0.012 s.
+- An admin token we generate ourselves and pass via `--admin-token-file` works: no token or a wrong
+  token gets 401, the right token gets 200. So auth stays on from M0.
+- Parameterised SQL (`$device_id`) works through the HTTP API.
+- Writes ran at about 5,000 points/s from one client; the prototype needs about 15 points/s.
+
+**Resulting configuration:**
+- `--query-file-limit 2000`: about 13 days of raw data per query, since files are 10 minutes each.
+- Raw readings kept for 14 days (retention).
+- Trends longer than that come from an hourly downsampled table, added in M2.
+
+The fallback to InfluxDB 2.9 is not needed.
 
 ## When to revisit
 
