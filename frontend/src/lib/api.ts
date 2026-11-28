@@ -83,3 +83,43 @@ export const fetchHistory = (deviceId: string, metric: Metric, minutes: number, 
     `/api/v1/motors/${encodeURIComponent(deviceId)}/history?metric=${metric}&minutes=${minutes}`,
     signal,
   );
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface ToolCall {
+  name: string;
+  input: Record<string, unknown>;
+  ok: boolean;
+  ms: number;
+}
+
+export interface ChatReply {
+  request_id: string;
+  answer: string;
+  tool_calls: ToolCall[];
+  model: string;
+  stop_reason: string;
+}
+
+/** Ask the assistant. Errors carry the API's own message (e.g. "not configured"). */
+export async function askAssistant(message: string, history: ChatTurn[]): Promise<ChatReply> {
+  const response = await fetch("/api/v1/agent/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ message, history }),
+  });
+  if (!response.ok) {
+    let detail = `The assistant answered ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* not JSON: keep the generic message */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as ChatReply;
+}
