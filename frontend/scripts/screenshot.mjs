@@ -15,6 +15,16 @@ for (const theme of ["light", "dark"]) {
     await page.close();
   }
 }
+// The maintenance view (prescriptions appear for motors that need attention)
+for (const theme of ["light", "dark"]) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+  await page.goto(`${url}/#maintenance`);
+  await page.getByRole("heading", { name: "Spare parts" }).waitFor();
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `${out}/maintenance-${theme}-desktop.png`, fullPage: true });
+  await page.close();
+}
+
 // The assistant view (shows the "not configured" hint when no API key is set)
 for (const theme of ["light", "dark"]) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
