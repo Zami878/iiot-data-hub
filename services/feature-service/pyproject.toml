@@ -1,0 +1,25 @@
+[project]
+name = "feature-service"
+version = "0.1.0"
+description = "Windowed feature extraction from canonical readings (ADR-011)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "aiomqtt>=2.4",
+    "fastapi>=0.120",
+    "pydantic-settings>=2.11",
+    "uvicorn>=0.38",
+]
+
+[project.scripts]
+feature-service = "feature_service.__main__:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "feature_service"
