@@ -19,6 +19,8 @@ import aiomqtt
 import httpx
 import pytest
 
+from iiot_common.messages import FeatureVector
+
 pytestmark = pytest.mark.integration
 
 API = "http://127.0.0.1:8000"
@@ -72,6 +74,7 @@ def test_services_are_ready() -> None:
         "mqtt_connected": True,
         "modbus_connected": True,
         "opcua_connected": True,
+        "publisher_connected": True,
         "database_reachable": True,
     }
 
@@ -113,6 +116,29 @@ def test_fault_injection_reaches_the_api_through_modbus() -> None:
     finally:
         httpx.delete(SIMULATOR + "/faults/motor-2", headers=auth, timeout=5)
     eventually(lambda: vibration("motor-2") < 2.8, timeout_s=15)
+
+
+def test_feature_vectors_flow_for_every_protocol() -> None:
+    """Readings from all three protocols become 60 s feature windows on iiot/v1/features/+."""
+
+    async def collect() -> dict[str, FeatureVector]:
+        seen: dict[str, FeatureVector] = {}
+        async with aiomqtt.Client(
+            *BROKER, username="ml-service", password=os.environ["ML_MQTT_PASSWORD"]
+        ) as client:
+            await client.subscribe("iiot/v1/features/+", qos=1)
+            async with asyncio.timeout(60):  # first window needs 30 samples
+                async for message in client.messages:
+                    vector = FeatureVector.model_validate_json(bytes(message.payload))
+                    seen[vector.device_id] = vector
+                    if {"motor-1", "motor-2", "motor-3"} <= set(seen):
+                        return seen
+        return seen
+
+    vectors = asyncio.run(collect())
+    for motor in ("motor-1", "motor-2", "motor-3"):
+        assert vectors[motor].n_samples >= 30
+        assert 1400 < vectors[motor].features["speed_mean"] < 1500
 
 
 def test_fault_api_requires_the_token() -> None:
