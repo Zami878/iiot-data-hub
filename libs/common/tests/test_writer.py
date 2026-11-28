@@ -1,9 +1,9 @@
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
-from device_layer.writer import BufferedWriter
 from iiot_common.reading import Reading
 from iiot_common.storage import StorageError
+from iiot_common.writer import BufferedWriter
 
 
 def readings(n: int, start: int = 0) -> list[Reading]:
@@ -38,7 +38,7 @@ class FakeStore:
 
 async def test_flush_writes_everything_in_order() -> None:
     store = FakeStore()
-    writer = BufferedWriter(store, max_readings=100)
+    writer = BufferedWriter(store.write_readings, max_items=100)
     writer.add(readings(10))
     await writer.flush()
     assert [r.value for r in store.rows] == [float(i) for i in range(10)]
@@ -48,7 +48,7 @@ async def test_flush_writes_everything_in_order() -> None:
 
 async def test_outage_keeps_readings_and_recovers_without_loss_or_duplicates() -> None:
     store = FakeStore()
-    writer = BufferedWriter(store, max_readings=100)
+    writer = BufferedWriter(store.write_readings, max_items=100)
     store.up = False
     writer.add(readings(5))
     await writer.flush()
@@ -65,7 +65,7 @@ async def test_outage_keeps_readings_and_recovers_without_loss_or_duplicates() -
 async def test_full_buffer_drops_oldest_and_counts_them() -> None:
     store = FakeStore()
     store.up = False
-    writer = BufferedWriter(store, max_readings=5)
+    writer = BufferedWriter(store.write_readings, max_items=5)
     writer.add(readings(8))
     assert writer.pending == 5
     assert writer.dropped == 3
