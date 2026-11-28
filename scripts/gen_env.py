@@ -32,8 +32,12 @@ def _fresh_secret(key: str) -> str:
     )
 
 
+# Internal secrets that are always generated, whether or not .env.example lists them yet.
+GENERATED_SECRETS = ("AGENT_MCP_TOKEN",)
+
+
 def main() -> None:
-    example = _parse(EXAMPLE.read_text())
+    example = _parse(EXAMPLE.read_text()) | dict.fromkeys(GENERATED_SECRETS, "change-me")
     if not ENV_FILE.exists():
         text = EXAMPLE.read_text()
         for key, value in example.items():
@@ -42,20 +46,18 @@ def main() -> None:
         ENV_FILE.write_text(text)
         ENV_FILE.chmod(0o600)
         print("wrote .env with fresh random secrets")
+    # Then, for a new or an existing .env: keep every value, add settings it doesn't have yet.
+    current = _parse(ENV_FILE.read_text())
+    missing = [key for key in example if key not in current]
+    if missing:
+        lines = [
+            f"{k}={_fresh_secret(k) if example[k] == 'change-me' else example[k]}" for k in missing
+        ]
+        with ENV_FILE.open("a") as f:
+            f.write("\n# Added by make env\n" + "\n".join(lines) + "\n")
+        print(f"added to .env: {', '.join(missing)}")
     else:
-        # Keep every existing value; only add settings introduced since .env was created.
-        current = _parse(ENV_FILE.read_text())
-        missing = [key for key in example if key not in current]
-        if missing:
-            lines = [
-                f"{k}={_fresh_secret(k) if example[k] == 'change-me' else example[k]}"
-                for k in missing
-            ]
-            with ENV_FILE.open("a") as f:
-                f.write("\n# Added by make env\n" + "\n".join(lines) + "\n")
-            print(f"added to .env: {', '.join(missing)}")
-        else:
-            print(".env is up to date, leaving it unchanged")
+        print(".env is up to date, leaving it unchanged")
     values = _parse(ENV_FILE.read_text())
 
     SECRETS_DIR.mkdir(mode=0o700, exist_ok=True)

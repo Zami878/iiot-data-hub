@@ -1,0 +1,25 @@
+[project]
+name = "mcp-server"
+version = "0.1.0"
+description = "MCP server exposing read-only plant tools to AI agents (ADR-013)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "httpx>=0.28",
+    "mcp==2.3.0",             # Model Context Protocol SDK (MIT); v2 API, pinned exactly
+    "pydantic-settings>=2.11",
+    "uvicorn>=0.38",
+]
+
+[project.scripts]
+mcp-server = "mcp_server.__main__:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mcp_server"
