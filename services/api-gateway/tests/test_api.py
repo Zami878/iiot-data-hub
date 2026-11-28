@@ -4,10 +4,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from api_gateway.app import create_app, get_store, parse_influx_time
+from api_gateway.app import create_app, get_agent, get_store, parse_influx_time
 from api_gateway.config import Settings
 from iiot_common.storage import StorageError
 
@@ -195,3 +196,36 @@ def test_registry_defines_the_plant_motors(store: FakeStore, tmp_path: Path) -> 
         assert [m["device_id"] for m in motors] == ["motor-1", "motor-7"]
         assert motors[1]["values"] == []  # silent motor still listed
         assert c.get("/api/v1/motors").json() == {"motors": ["motor-1", "motor-7"]}
+
+
+def test_agent_chat_is_forwarded_with_status_and_body(store: FakeStore) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def agent_handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(429, json={"detail": "Too many questions; please wait a minute."})
+
+    app = create_app(Settings(influx_token="unused"))
+    app.dependency_overrides[get_store] = lambda: store
+    fake_agent = httpx.AsyncClient(
+        transport=httpx.MockTransport(agent_handler), base_url="http://agent"
+    )
+    app.dependency_overrides[get_agent] = lambda: fake_agent
+    with TestClient(app) as c:
+        response = c.post("/api/v1/agent/chat", json={"message": "Status of motor 2?"})
+    assert response.status_code == 429
+    assert "Too many" in response.json()["detail"]
+    assert seen == [{"message": "Status of motor 2?"}]
+
+
+def test_agent_unreachable_gives_503(store: FakeStore) -> None:
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    app = create_app(Settings(influx_token="unused"))
+    app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_agent] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(down), base_url="http://agent"
+    )
+    with TestClient(app) as c:
+        assert c.post("/api/v1/agent/chat", json={"message": "hi"}).status_code == 503
