@@ -117,3 +117,15 @@ def test_without_api_key_the_assistant_says_it_is_not_configured(
         assert response.status_code == 503
         assert "not configured" in response.json()["detail"]
         assert c.get("/readyz").json() == {"tools_reachable": True, "llm_configured": False}
+
+
+def test_an_empty_api_key_counts_as_not_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compose passes ANTHROPIC_API_KEY="" when .env has none; that must not look configured."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "  ")
+    assert settings(tmp_path).anthropic_api_key is None
+    app = create_app(settings(tmp_path), tools=NoTools())
+    with TestClient(app) as c:
+        assert c.post("/chat", json={"message": "hello"}).status_code == 503
+        assert c.get("/readyz").json()["llm_configured"] is False
