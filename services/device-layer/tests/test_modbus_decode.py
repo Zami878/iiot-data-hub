@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 
 from device_layer.adapters.modbus import decode, read_span, to_readings
-from device_layer.registry import ModbusDevice
 from iiot_common.reading import Quality, SourceProtocol
+from iiot_common.registry import ModbusDevice
 
 
 def test_decode_handles_scale_and_sign() -> None:

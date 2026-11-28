@@ -146,13 +146,13 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
-      - ./device-layer/devices.yaml:/etc/device-layer/devices.yaml:ro
+      - ./registry/devices.yaml:/etc/iiot/devices.yaml:ro
     environment:
       DL_MQTT_HOST: mosquitto
       DL_MQTT_PASSWORD: ${DL_MQTT_PASSWORD:?run make env}
       DL_INFLUX_URL: http://influxdb:8181
       DL_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
-      DL_REGISTRY_PATH: /etc/device-layer/devices.yaml
+      DL_REGISTRY_PATH: /etc/iiot/devices.yaml
       DL_LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/readyz', timeout=2)"]
@@ -231,7 +231,10 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - ./registry/devices.yaml:/etc/iiot/devices.yaml:ro # the plant's motor list
     environment:
+      API_REGISTRY_PATH: /etc/iiot/devices.yaml
       API_INFLUX_URL: http://influxdb:8181
       API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
       API_LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -240,6 +243,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  dashboard:
+    image: iiot/dashboard:dev
+    build:
+      context: ../../frontend
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 secrets:
   influx-admin-token:

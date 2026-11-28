@@ -1,6 +1,7 @@
 import json
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -109,12 +110,10 @@ def test_motor_list(client: TestClient, store: FakeStore) -> None:
     assert client.get("/api/v1/motors").json() == {"motors": ["motor-1", "motor-2"]}
 
 
-def test_page_is_served_with_security_headers(client: TestClient) -> None:
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "IIoT Data Hub" in response.text
+def test_api_responses_carry_security_headers(client: TestClient) -> None:
+    response = client.get("/healthz")
     assert "default-src 'self'" in response.headers["content-security-policy"]
-    assert client.get("/static/app.js").status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 def test_parse_influx_time_assumes_utc() -> None:
@@ -175,3 +174,24 @@ def test_overview_combines_values_and_predictions(client: TestClient, store: Fak
     assert [m["device_id"] for m in motors] == ["motor-1", "motor-2"]
     assert motors[0]["prediction"] is None
     assert motors[1]["prediction"]["health_score"] == 41.0
+
+
+def test_registry_defines_the_plant_motors(store: FakeStore, tmp_path: Path) -> None:
+    """Registered motors are listed even without data; unregistered sources are not."""
+    registry = tmp_path / "devices.yaml"
+    registry.write_text(
+        "devices:\n"
+        "  - {device_id: motor-1, protocol: mqtt}\n"
+        "  - {device_id: motor-7, protocol: mqtt}\n"
+    )
+    app = create_app(Settings(influx_token="unused", registry_path=registry))
+    app.dependency_overrides[get_store] = lambda: store
+    store.rows = {
+        "motor-1": [row("load", 60.0, "percent", 1)],
+        "itest-1234": [row("load", 1.0, "percent", 1)],
+    }
+    with TestClient(app) as c:
+        motors = c.get("/api/v1/overview").json()["motors"]
+        assert [m["device_id"] for m in motors] == ["motor-1", "motor-7"]
+        assert motors[1]["values"] == []  # silent motor still listed
+        assert c.get("/api/v1/motors").json() == {"motors": ["motor-1", "motor-7"]}
