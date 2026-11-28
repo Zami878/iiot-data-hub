@@ -17,26 +17,46 @@ SECRETS_DIR = ROOT / "secrets"
 INFLUX_TOKEN_FILE = SECRETS_DIR / "influx-admin-token.json"
 
 
+def _parse(text: str) -> dict[str, str]:
+    pairs = (
+        line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#")
+    )
+    return {key.strip(): value.strip() for key, value in pairs}
+
+
+def _fresh_secret(key: str) -> str:
+    return (
+        ("apiv3_" + secrets.token_urlsafe(48))
+        if key == "INFLUX_TOKEN"
+        else secrets.token_urlsafe(24)
+    )
+
+
 def main() -> None:
-    if ENV_FILE.exists():
-        print(".env already exists, leaving it unchanged")
-        values = dict(
-            line.split("=", 1)
-            for line in ENV_FILE.read_text().splitlines()
-            if line and not line.startswith("#") and "=" in line
-        )
-    else:
-        values = {
-            "SIM_MQTT_PASSWORD": secrets.token_urlsafe(24),
-            "DL_MQTT_PASSWORD": secrets.token_urlsafe(24),
-            "INFLUX_TOKEN": "apiv3_" + secrets.token_urlsafe(48),
-        }
+    example = _parse(EXAMPLE.read_text())
+    if not ENV_FILE.exists():
         text = EXAMPLE.read_text()
-        for key, value in values.items():
-            text = text.replace(f"{key}=change-me", f"{key}={value}")
+        for key, value in example.items():
+            if value == "change-me":
+                text = text.replace(f"{key}=change-me", f"{key}={_fresh_secret(key)}")
         ENV_FILE.write_text(text)
         ENV_FILE.chmod(0o600)
         print("wrote .env with fresh random secrets")
+    else:
+        # Keep every existing value; only add settings introduced since .env was created.
+        current = _parse(ENV_FILE.read_text())
+        missing = [key for key in example if key not in current]
+        if missing:
+            lines = [
+                f"{k}={_fresh_secret(k) if example[k] == 'change-me' else example[k]}"
+                for k in missing
+            ]
+            with ENV_FILE.open("a") as f:
+                f.write("\n# Added by make env\n" + "\n".join(lines) + "\n")
+            print(f"added to .env: {', '.join(missing)}")
+        else:
+            print(".env is up to date, leaving it unchanged")
+    values = _parse(ENV_FILE.read_text())
 
     SECRETS_DIR.mkdir(mode=0o700, exist_ok=True)
     SECRETS_DIR.chmod(0o700)  # only you can list or open the directory on the host
