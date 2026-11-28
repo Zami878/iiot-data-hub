@@ -1,7 +1,7 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
 COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
 
-.PHONY: help sync lint fmt typecheck test check contracts env up down clean logs ps test-integration
+.PHONY: help sync lint fmt typecheck test check contracts env up down clean logs ps fault repair test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -46,6 +46,20 @@ logs: ## Follow logs of all services
 
 ps: ## Show service status
 	$(COMPOSE) ps
+
+MOTOR ?= motor-2
+FAULT ?= bearing_wear
+SEVERITY ?= 1.0
+RAMP ?= 120
+SIM_TOKEN = $$(grep '^SIM_CONTROL_TOKEN=' .env | cut -d= -f2)
+
+fault: ## Inject a fault, e.g. make fault MOTOR=motor-3 FAULT=overheating RAMP=60
+	@curl -fsS -X POST http://127.0.0.1:8002/faults \
+	  -H "Authorization: Bearer $(SIM_TOKEN)" -H 'Content-Type: application/json' \
+	  -d '{"device_id":"$(MOTOR)","type":"$(FAULT)","severity":$(SEVERITY),"ramp_s":$(RAMP)}'; echo
+
+repair: ## Clear the fault on a motor, e.g. make repair MOTOR=motor-3
+	@curl -fsS -X DELETE http://127.0.0.1:8002/faults/$(MOTOR) -H "Authorization: Bearer $(SIM_TOKEN)"; echo
 
 test-integration: ## Integration tests against the running stack (make up first)
 	uv run --env-file .env pytest -m integration tests/integration -v
