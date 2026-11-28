@@ -15,8 +15,8 @@ in scope, what is a stretch goal, and what is out.
 | M0 | Walking skeleton | done (PR #1 merged) |
 | M1 | Industrial protocols + fault injection | done (PR #2 merged) |
 | M2a | Feature pipeline (readings → features over MQTT) | done (PR #3 merged) |
-| M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done on `feat/m2b-ml`, PR open |
-| M2c | React dashboard | after M2b; owner may add inspiration to `docs/design/inspiration/` |
+| M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done (PR #4 merged) |
+| M2c | React dashboard | done on `feat/m2c-dashboard`, PR open; owner design feedback pending |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -45,7 +45,20 @@ in scope, what is a stretch goal, and what is out.
   simulator's bearing fault doesn't change current; vibration dominates. Revisit with more varied
   training data.
 
-## Next: M2c (React dashboard)
+## M2c verified (2026-11-29, owner's machine)
+
+- Dashboard at http://127.0.0.1:8080: light and dark, desktop and phone screenshots in
+  `docs/design/screenshots/` (taken with Playwright from the live stack).
+- `make ui-check`: lint, types, 17 tests, build (86.5 KB gzipped). `make check`: 136 Python tests.
+- `make test-integration`: 15 tests; the overview lists exactly the registered plant motors.
+- Found and fixed while looking at the live dashboard: charts measured their width before data
+  existed (fixed width); a healthy motor flickered to "watch" on 50 % guesses (fault decision
+  threshold 0.6, ADR-010 amendment); status colours failed the colour-blind check (re-chosen and
+  validated, `frontend/src/styles/tokens.css`).
+
+## Next: M3 (agent chat)
+
+Needs one decision from the owner first: which LLM (D11).
 
 Feature service (windowed features), ML service (anomaly, fault class, RUL, health score),
 training pipeline, React dashboard. Decisions first: D8 (ML stack), D12 (frontend), and

@@ -36,6 +36,11 @@ from iiot_common.features import FEATURE_NAMES
 from iiot_common.messages import Factor, FaultClass, FeatureVector, Prediction, Severity
 
 CLASSES: tuple[str, ...] = tuple(c.value for c in FaultClass)  # model output order
+
+# A fault is only reported when the classifier is at least this sure; below it the window is
+# reported as "none". Without this rule, a healthy motor whose windows sit near a class boundary
+# flickers between "healthy" and "watch" (observed on the live stack, 2026-11-29).
+FAULT_DECISION_THRESHOLD = 0.6
 FILES = ("classifier.txt", "severity.txt", "rul.txt", "anomaly.joblib")
 
 FEATURE_LABELS: dict[str, str] = {
@@ -143,6 +148,8 @@ class ModelBundle:
         x = np.array([[vector.features[name] for name in FEATURE_NAMES]], dtype=float)
         probabilities = self.classifier.predict(x)[0]
         class_index = int(np.argmax(probabilities))
+        if CLASSES[class_index] != "none" and probabilities[class_index] < FAULT_DECISION_THRESHOLD:
+            class_index = CLASSES.index("none")  # not sure enough: don't raise an alarm
         fault = FaultClass(CLASSES[class_index])
         p_fault = float(probabilities[class_index])
         anomaly = self.anomaly_score(x)

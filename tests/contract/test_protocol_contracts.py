@@ -16,17 +16,17 @@ import pytest
 from device_layer.adapters.modbus import ModbusAdapter
 from device_layer.adapters.mqtt import normalize
 from device_layer.adapters.opcua import OpcUaAdapter
-from device_layer.registry import ModbusDevice, OpcUaDevice, load_registry
 from iiot_common.reading import Metric, Quality, Reading
+from iiot_common.registry import ModbusDevice, OpcUaDevice, load_registry
 from simulator.config import Settings as SimSettings
-from simulator.fleet import Fleet
+from simulator.fleet import Fleet, parse_devices
 from simulator.modbus_output import ModbusOutput
 from simulator.opcua_output import NAMESPACE_URI, VARIABLES, OpcUaOutput, node_id_string
 from simulator.payload import build_payload, topic_for
 from simulator.registers import HEARTBEAT_ADDRESS, REGISTER_MAP
 
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = load_registry(ROOT / "deploy/compose/device-layer/devices.yaml")
+REGISTRY = load_registry(ROOT / "deploy/compose/registry/devices.yaml")
 FIELD_TO_METRIC = {field: Metric(metric) for _, field, metric, _ in VARIABLES}
 
 
@@ -64,6 +64,12 @@ def test_deployed_opcua_nodes_match_simulator_address_space() -> None:
         metric: node_id_string(device.device_id, metric.value)
         for metric in FIELD_TO_METRIC.values()
     }
+
+
+def test_registry_lists_every_simulated_motor_with_its_protocol() -> None:
+    default = SimSettings.model_fields["devices"].default
+    simulated = {device_id: protocol.value for device_id, protocol in parse_devices(default)}
+    assert {d.device_id: d.protocol for d in REGISTRY.devices} == simulated
 
 
 # --- wire contracts ------------------------------------------------------------------------

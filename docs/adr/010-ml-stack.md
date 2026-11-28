@@ -48,6 +48,13 @@ run on Python 3.14 on 2026-11-29 (LightGBM ships a Python-version-independent wh
   run never appear in both training and test data ("leakage").
 - Rule fallback: ISO 10816 thresholds are also reported, so a reviewer can compare model vs rule.
 
+## Amendment (2026-11-29): fault decision threshold
+
+On the live stack a healthy motor's windows sometimes sat near a class boundary, so a ~50 % fault
+guess flipped its status to "watch" for one window. A fault is now reported only when the
+classifier's probability is at least 0.6 (`FAULT_DECISION_THRESHOLD`); below that the window is
+reported as "none" with its probability. A deterministic rule decides; the model proposes.
+
 ## Why this (and not the alternatives)
 
 - Not best-quality: sequence models and MLflow cost much more than they return on simulated data

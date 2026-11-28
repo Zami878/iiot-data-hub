@@ -17,8 +17,8 @@ from datetime import UTC, datetime
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
-from device_layer.registry import ModbusDevice
 from iiot_common.reading import METRIC_UNITS, Quality, Reading, SourceProtocol
+from iiot_common.registry import ModbusDevice
 
 log = logging.getLogger("device_layer.modbus")
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)  # we log failures ourselves, once
