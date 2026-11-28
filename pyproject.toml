@@ -1,0 +1,57 @@
+# Workspace root. Each service and library has its own pyproject.toml;
+# they all share one lock file (uv.lock) so versions are identical everywhere. See ADR-001.
+[project]
+name = "iiot-data-hub"
+version = "0.1.0"
+description = "IIoT Data Hub prototype (workspace root, not a package)"
+requires-python = ">=3.14,<3.15"
+dependencies = ["iiot-common", "simulator", "device-layer", "api-gateway"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.18",
+    "pre-commit>=4.3",
+    "pytest>=8.4",
+    "pytest-asyncio>=1.2",
+    "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+simulator = { workspace = true }
+device-layer = { workspace = true }
+api-gateway = { workspace = true }
+
+[tool.uv.workspace]
+members = ["libs/*", "services/simulator", "services/device-layer", "services/api-gateway"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, UP: modern syntax, S: security, N: naming
+select = ["E", "F", "I", "B", "UP", "S", "N", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["iiot_common", "simulator", "device_layer", "api_gateway"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, dummy secrets, non-crypto random
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+mypy_path = ["libs/common/src", "services/simulator/src", "services/device-layer/src", "services/api-gateway/src"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: needs the running Compose stack (make up)"]
+addopts = "-m 'not integration' --import-mode=importlib"

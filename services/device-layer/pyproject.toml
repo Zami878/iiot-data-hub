@@ -1,0 +1,25 @@
+[project]
+name = "device-layer"
+version = "0.1.0"
+description = "Edge Device Layer: protocol adapters, normalisation, storage"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "aiomqtt>=2.4",
+    "fastapi>=0.120",          # HTTP framework for health endpoints and the API (MIT)
+    "pydantic-settings>=2.11",
+    "uvicorn>=0.38",           # ASGI server that runs FastAPI apps (BSD-3-Clause)
+]
+
+[project.scripts]
+device-layer = "device_layer.__main__:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "device_layer"

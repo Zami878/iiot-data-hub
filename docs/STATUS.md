@@ -8,27 +8,37 @@ A complete **prototype** of the IIoT Data Hub (pre-intern project). Every part o
 statement works end to end, with a solid engineering baseline. See ADR-008 for exactly what is
 in scope, what is a stretch goal, and what is out.
 
-## What works
+## What works (M0, PR #1, branch `feat/m0-walking-skeleton`)
 
-Nothing runs yet. The repo (private, github.com/Zami878/iiot-data-hub) holds the project guide,
-the reference diagram and ADRs 001–008.
+Verified locally:
+- `make check`: ruff, mypy (strict) and 51 unit tests pass.
+- All three service images build, run as uid 10001, and refuse to start without their secrets.
+- Compose file validates. InfluxDB spike results are recorded in ADR-005.
 
-## Next: M0 (walking skeleton)
+Verified in CI (GitHub Actions, run 46180443817):
+- lint, types, gitleaks secret scan, 51 unit tests: pass.
+- Full Compose stack started from scratch with fresh secrets; 8 integration tests pass
+  (fresh data for 3 motors, MQTT-to-API round trip, wrong password and anonymous refused,
+  ACL write-only/read-only rules enforced, malformed message rejected without crashing).
+- Trivy: no fixable HIGH/CRITICAL vulnerabilities in our three images.
 
-Goal: `make up` → simulator publishes 3 motors on MQTT → Device Layer writes to InfluxDB →
-API serves latest values → web page shows them live. CI green.
+Not yet verified on this machine: `make up` and `make test-integration` (secret generation
+must be run by the owner locally; see below).
 
-1. uv workspace skeleton, ruff, mypy, pytest, pre-commit (gitleaks).
-2. `libs/common`: canonical reading model, exported to `/contracts` as JSON Schema; tests.
-3. CI workflow on GitHub Actions: lint, types, tests.
-4. InfluxDB 3 Core spike: 7 days of data, 7-day query (ADR-005).
-5. Simulator: signal model and MQTT publisher; tests.
-6. Mosquitto with password authentication and ACLs; Compose file.
-7. Device Layer: consume, validate, write; unit and integration tests.
-8. API: latest readings, `/healthz`, `/readyz`; tests.
-9. Minimal web page.
-10. Makefile (`up`, `down`, `test`, `lint`), Compose smoke test and Trivy scan in CI.
-11. README quickstart.
+## How to run it yourself
+
+```sh
+make up                 # generates .env + secrets/, builds, starts, waits for health checks
+make test-integration   # 8 end-to-end checks against the running stack
+open http://127.0.0.1:8000
+```
+
+## Next
+
+- Finish M0: owner runs `make up` locally and sees the page, then merge PR #1.
+- M1: industrial protocols (Modbus TCP and OPC UA in simulator and Device Layer, behind the
+  existing adapter interface), fault injection API. Decisions D4 (protocol libraries) and
+  D9 (protocol placement) get ADRs first.
 
 ## Resolved
 

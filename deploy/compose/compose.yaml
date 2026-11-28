@@ -1,0 +1,171 @@
+# The whole M0 stack. Start with `make up` (which also generates .env and secrets).
+#
+#   simulator --MQTT--> mosquitto --MQTT--> device-layer --HTTP--> influxdb <--HTTP-- api-gateway <-- browser
+#
+# Only the API and the broker are reachable from the host, and only on 127.0.0.1.
+# All images are pinned by digest so a build can't silently pick up a different image.
+name: iiot
+
+x-python-service: &python-service
+  build:
+    context: ../..
+    dockerfile: deploy/docker/python-service.Dockerfile
+  restart: unless-stopped
+  read_only: true # the container can't modify its own filesystem
+  cap_drop: [ALL] # no Linux capabilities: nothing privileged is needed
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  # One-shot job: turns the passwords in .env into Mosquitto's hashed password file.
+  mqtt-auth:
+    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    environment:
+      SIM_MQTT_PASSWORD: ${SIM_MQTT_PASSWORD:?run make env}
+      DL_MQTT_PASSWORD: ${DL_MQTT_PASSWORD:?run make env}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        rm -f /auth/passwd && touch /auth/passwd
+        mosquitto_passwd -b /auth/passwd simulator "$$SIM_MQTT_PASSWORD"
+        mosquitto_passwd -b /auth/passwd device-layer "$$DL_MQTT_PASSWORD"
+        chown mosquitto:mosquitto /auth/passwd && chmod 0700 /auth/passwd
+    volumes:
+      - mqtt-auth:/auth
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    depends_on:
+      mqtt-auth:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - mqtt-auth:/mosquitto/auth:ro
+      - mqtt-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "1883"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  influxdb:
+    image: influxdb:3.12.3-core@sha256:9eb55d1873ea629e497179cc465d1d345a78f4bce5c5bc318d3d3ac0b8647022
+    restart: unless-stopped
+    command:
+      - influxdb3
+      - serve
+      - --node-id=iiot
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --admin-token-file=/run/secrets/influx-admin-token
+      - --query-file-limit=2000 # ADR-005 spike: lets queries span about 13 days of raw data
+      - --disable-authz=health # health check without a token; all data access still needs one
+    secrets:
+      - influx-admin-token
+    volumes:
+      - influx-data:/var/lib/influxdb3
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8181/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot job: create the database with a 14-day retention period (ADR-005).
+  influx-init:
+    image: influxdb:3.12.3-core@sha256:9eb55d1873ea629e497179cc465d1d345a78f4bce5c5bc318d3d3ac0b8647022
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    environment:
+      INFLUXDB3_AUTH_TOKEN: ${INFLUX_TOKEN:?run make env}
+    command:
+      - sh
+      - -c
+      - |
+        out=$$(influxdb3 create database --host http://influxdb:8181 --retention-period 14d iiot 2>&1) \
+          || echo "$$out" | grep -qi "already exists" || { echo "$$out"; exit 1; }
+        echo "database iiot ready"
+
+  simulator:
+    <<: *python-service
+    image: iiot/simulator:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: simulator }
+    command: ["simulator"]
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      SIM_MQTT_HOST: mosquitto
+      SIM_MQTT_PASSWORD: ${SIM_MQTT_PASSWORD:?run make env}
+      SIM_MOTORS: ${SIM_MOTORS:-3}
+      SIM_INTERVAL_S: ${SIM_INTERVAL_S:-1.0}
+      SIM_SEED: ${SIM_SEED:-42}
+      SIM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+  device-layer:
+    <<: *python-service
+    image: iiot/device-layer:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: device-layer }
+    command: ["device-layer"]
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      influx-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      DL_MQTT_HOST: mosquitto
+      DL_MQTT_PASSWORD: ${DL_MQTT_PASSWORD:?run make env}
+      DL_INFLUX_URL: http://influxdb:8181
+      DL_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      DL_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api-gateway:
+    <<: *python-service
+    image: iiot/api-gateway:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: api-gateway }
+    command: ["api-gateway"]
+    depends_on:
+      influx-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      API_INFLUX_URL: http://influxdb:8181
+      API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      API_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+secrets:
+  influx-admin-token:
+    file: ../../secrets/influx-admin-token.json
+
+volumes:
+  mqtt-auth:
+  mqtt-data:
+  influx-data:
