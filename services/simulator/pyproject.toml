@@ -7,6 +7,8 @@ dependencies = [
     "iiot-common",
     "aiomqtt>=2.4",            # async MQTT client (BSD-3-Clause; wraps paho-mqtt, EPL-2.0/EDL-1.0)
     "pydantic-settings>=2.11", # typed config from environment variables (MIT)
+    "pymodbus>=3.16",
+    "asyncua>=2.1",
 ]
 
 [project.scripts]
