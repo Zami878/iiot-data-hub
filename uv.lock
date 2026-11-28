@@ -865,18 +865,22 @@ source = { editable = "services/simulator" }
 dependencies = [
     { name = "aiomqtt" },
     { name = "asyncua" },
+    { name = "fastapi" },
     { name = "iiot-common" },
     { name = "pydantic-settings" },
     { name = "pymodbus" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "aiomqtt", specifier = ">=2.4" },
     { name = "asyncua", specifier = ">=2.1" },
+    { name = "fastapi", specifier = ">=0.120" },
     { name = "iiot-common", editable = "libs/common" },
     { name = "pydantic-settings", specifier = ">=2.11" },
     { name = "pymodbus", specifier = ">=3.16" },
+    { name = "uvicorn", specifier = ">=0.38" },
 ]
 
 [[package]]

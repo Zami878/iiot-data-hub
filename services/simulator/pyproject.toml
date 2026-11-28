@@ -9,6 +9,8 @@ dependencies = [
     "pydantic-settings>=2.11", # typed config from environment variables (MIT)
     "pymodbus>=3.16",
     "asyncua>=2.1",
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
 ]
 
 [project.scripts]
