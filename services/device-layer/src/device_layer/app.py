@@ -20,18 +20,19 @@ from device_layer.adapters.mqtt import MqttAdapter
 from device_layer.adapters.opcua import OpcUaAdapter
 from device_layer.config import Settings
 from device_layer.registry import load_registry
-from device_layer.writer import BufferedWriter
+from iiot_common.reading import Reading
 from iiot_common.storage import InfluxStore
+from iiot_common.writer import BufferedWriter
 
 log = logging.getLogger("device_layer")
 
 
-async def consume(adapter: Adapter, writer: BufferedWriter) -> None:
+async def consume(adapter: Adapter, writer: BufferedWriter[Reading]) -> None:
     async for batch in adapter.readings():
         writer.add(batch)
 
 
-async def flush_periodically(writer: BufferedWriter, interval_s: float) -> None:
+async def flush_periodically(writer: BufferedWriter[Reading], interval_s: float) -> None:
     while True:
         await writer.flush()
         await asyncio.sleep(interval_s)
@@ -42,7 +43,9 @@ def create_app(settings: Settings) -> FastAPI:
     store = InfluxStore(
         settings.influx_url, settings.influx_token.get_secret_value(), settings.influx_database
     )
-    writer = BufferedWriter(store, settings.buffer_max_readings)
+    writer: BufferedWriter[Reading] = BufferedWriter(
+        store.write_readings, settings.buffer_max_readings
+    )
     mqtt = MqttAdapter(
         settings.mqtt_host,
         settings.mqtt_port,
