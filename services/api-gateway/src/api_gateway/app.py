@@ -1,25 +1,37 @@
-"""North-facing API: serves the latest readings to the web page (and later to agents).
+"""North-facing API: readings, predictions and history for the dashboard (and later the agent).
 
 The storage object is created in the app's lifespan and handed to endpoints through a
 FastAPI *dependency* (`get_store`). Tests replace that dependency with a fake, so endpoint
 logic is tested without a database.
 """
 
+import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from api_gateway.config import Settings
-from api_gateway.models import LatestReadings, LatestValue, MotorList
-from iiot_common.reading import ID_PATTERN, Quality
+from api_gateway.models import (
+    History,
+    HistoryPoint,
+    LatestReadings,
+    LatestValue,
+    MotorList,
+    MotorSummary,
+    Overview,
+    PredictionView,
+)
+from iiot_common.messages import Factor
+from iiot_common.reading import ID_PATTERN, Metric, Quality
 from iiot_common.storage import InfluxStore, StorageError
 
 log = logging.getLogger("api_gateway")
@@ -33,19 +45,65 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
 }
 
+Row = dict[str, Any]
+
 
 class ReadingQueries(Protocol):
     async def ping(self) -> bool: ...
-    async def latest_readings(
-        self, device_id: str, lookback_s: int = 300
-    ) -> Sequence[dict[str, Any]]: ...
+    async def latest_readings(self, device_id: str, lookback_s: int = 300) -> Sequence[Row]: ...
     async def device_ids(self, lookback_s: int = 3600) -> list[str]: ...
+    async def latest_prediction(self, device_id: str, lookback_s: int = 600) -> Row | None: ...
+    async def history(self, device_id: str, metric: str, minutes: int, bin_s: int) -> list[Row]: ...
 
 
 def parse_influx_time(value: str) -> datetime:
     """InfluxDB returns UTC timestamps without a timezone suffix; make them explicit."""
     ts = datetime.fromisoformat(value)
     return ts if ts.tzinfo else ts.replace(tzinfo=UTC)
+
+
+def to_values(rows: Sequence[Row], stale_after_s: float) -> list[LatestValue]:
+    """Database rows -> API values, marking anything older than `stale_after_s` as stale."""
+    now = datetime.now(UTC)
+    values = []
+    for row in rows:
+        ts = parse_influx_time(row["time"])
+        age_s = (now - ts).total_seconds()
+        quality = Quality(row["quality"])
+        if age_s > stale_after_s and quality is Quality.GOOD:
+            quality = Quality.STALE
+        values.append(
+            LatestValue(
+                metric=row["metric"],
+                value=row["value"],
+                unit=row["unit"],
+                quality=quality,
+                source_protocol=row["source_protocol"],
+                ts=ts,
+                age_s=round(age_s, 2),
+            )
+        )
+    return values
+
+
+def to_prediction(row: Row) -> PredictionView:
+    ts = parse_influx_time(row["time"])
+    factors = [Factor.model_validate(f) for f in json.loads(row.get("top_factors") or "[]")]
+    return PredictionView(
+        device_id=row["device_id"],
+        ts=ts,
+        age_s=round((datetime.now(UTC) - ts).total_seconds(), 2),
+        model_version=row["model_version"],
+        anomaly_score=row["anomaly_score"],
+        fault_class=row["fault_class"],
+        fault_probability=row["fault_probability"],
+        severity=row["severity"],
+        severity_level=row["severity_level"],
+        rul_hours=row.get("rul_hours"),
+        health_score=row["health_score"],
+        explanation=row["explanation"],
+        top_factors=factors,
+    )
 
 
 def get_store(request: Request) -> ReadingQueries:
@@ -55,6 +113,11 @@ def get_store(request: Request) -> ReadingQueries:
 
 Store = Annotated[ReadingQueries, Depends(get_store)]
 DeviceId = Annotated[str, PathParam(pattern=ID_PATTERN, examples=["motor-1"])]
+
+
+def unavailable(exc: StorageError) -> HTTPException:
+    log.warning("query failed", extra={"error": str(exc)})
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "database unavailable")
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -67,7 +130,7 @@ def create_app(settings: Settings) -> FastAPI:
         yield
         await store.close()
 
-    app = FastAPI(title="IIoT Data Hub API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="IIoT Data Hub API", version="0.2.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def security_headers(
@@ -94,42 +157,67 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             return MotorList(motors=await store.device_ids())
         except StorageError as exc:
-            log.warning("query failed", extra={"error": str(exc)})
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "database unavailable"
-            ) from exc
+            raise unavailable(exc) from exc
 
     @app.get("/api/v1/motors/{device_id}/latest", tags=["motors"])
     async def latest(device_id: DeviceId, store: Store) -> LatestReadings:
         try:
             rows = await store.latest_readings(device_id)
         except StorageError as exc:
-            log.warning("query failed", extra={"error": str(exc), "device_id": device_id})
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "database unavailable"
-            ) from exc
+            raise unavailable(exc) from exc
         if not rows:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"no recent data for {device_id}")
-        now = datetime.now(UTC)
-        values = []
-        for row in rows:
-            ts = parse_influx_time(row["time"])
-            age_s = (now - ts).total_seconds()
-            quality = Quality(row["quality"])
-            if age_s > settings.stale_after_s and quality is Quality.GOOD:
-                quality = Quality.STALE
-            values.append(
-                LatestValue(
-                    metric=row["metric"],
-                    value=row["value"],
-                    unit=row["unit"],
-                    quality=quality,
-                    source_protocol=row["source_protocol"],
-                    ts=ts,
-                    age_s=round(age_s, 2),
+        return LatestReadings(device_id=device_id, values=to_values(rows, settings.stale_after_s))
+
+    @app.get("/api/v1/motors/{device_id}/prediction", tags=["motors"])
+    async def prediction(device_id: DeviceId, store: Store) -> PredictionView:
+        try:
+            row = await store.latest_prediction(device_id)
+        except StorageError as exc:
+            raise unavailable(exc) from exc
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"no recent prediction for {device_id}")
+        return to_prediction(row)
+
+    @app.get("/api/v1/motors/{device_id}/history", tags=["motors"])
+    async def history(
+        device_id: DeviceId,
+        store: Store,
+        metric: Metric,
+        minutes: Annotated[int, Query(ge=1, le=24 * 60)] = 15,
+    ) -> History:
+        bin_s = max(1, minutes * 60 // 180)  # about 180 points per chart, whatever the range
+        try:
+            rows = await store.history(device_id, metric.value, minutes, bin_s)
+        except StorageError as exc:
+            raise unavailable(exc) from exc
+        return History(
+            device_id=device_id,
+            metric=metric,
+            minutes=minutes,
+            bin_s=bin_s,
+            points=[HistoryPoint(t=parse_influx_time(r["t"]), v=r["v"]) for r in rows],
+        )
+
+    @app.get("/api/v1/overview", tags=["motors"])
+    async def overview(store: Store) -> Overview:
+        """Everything the dashboard's main page needs, in one request."""
+        try:
+            devices = await store.device_ids()
+            readings = await asyncio.gather(*(store.latest_readings(d) for d in devices))
+            predictions = await asyncio.gather(*(store.latest_prediction(d) for d in devices))
+        except StorageError as exc:
+            raise unavailable(exc) from exc
+        return Overview(
+            motors=[
+                MotorSummary(
+                    device_id=d,
+                    values=to_values(rows, settings.stale_after_s),
+                    prediction=to_prediction(p) if p else None,
                 )
-            )
-        return LatestReadings(device_id=device_id, values=values)
+                for d, rows, p in zip(devices, readings, predictions, strict=True)
+            ]
+        )
 
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
