@@ -11,6 +11,7 @@ Concepts:
   formatting, so a malicious ID can never change the query (SQL injection).
 """
 
+import json
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Self
@@ -69,6 +70,7 @@ def feature_line(fv: FeatureVector) -> str:
 
 
 def prediction_line(p: Prediction) -> str:
+    factors = json.dumps([f.model_dump() for f in p.top_factors])  # stored as JSON text
     fields = [
         f"anomaly_score={p.anomaly_score!r}",
         f'fault_class="{_escape_string_field(p.fault_class.value)}"',
@@ -78,6 +80,7 @@ def prediction_line(p: Prediction) -> str:
         f"health_score={p.health_score!r}",
         f'explanation="{_escape_string_field(p.explanation)}"',
         f'model_version="{_escape_string_field(p.model_version)}"',
+        f'top_factors="{_escape_string_field(factors)}"',
         f"schema_version={p.schema_version}i",
     ]
     if p.rul_hours is not None:  # line protocol has no null: omit the field instead
@@ -179,3 +182,25 @@ class InfluxStore:
             f"WHERE time > now() - INTERVAL '{int(lookback_s)} seconds' ORDER BY device_id"
         )
         return [row["device_id"] for row in rows]
+
+    async def latest_prediction(
+        self, device_id: str, lookback_s: int = 600
+    ) -> dict[str, Any] | None:
+        rows = await self.query(
+            f"SELECT * FROM {PREDICTIONS_TABLE} "  # noqa: S608 - constants only; values are parameters
+            f"WHERE device_id = $device_id AND time > now() - INTERVAL '{int(lookback_s)} seconds' "
+            f"ORDER BY time DESC LIMIT 1",
+            {"device_id": device_id},
+        )
+        return rows[0] if rows else None
+
+    async def history(
+        self, device_id: str, metric: str, minutes: int, bin_s: int
+    ) -> list[dict[str, Any]]:
+        """Average of one metric per `bin_s`-second bucket over the last `minutes` (for charts)."""
+        return await self.query(
+            f"SELECT date_bin(INTERVAL '{int(bin_s)} seconds', time) AS t, avg(value) AS v "  # noqa: S608
+            f"FROM {READINGS_TABLE} WHERE device_id = $device_id AND metric = $metric "
+            f"AND time > now() - INTERVAL '{int(minutes)} minutes' GROUP BY t ORDER BY t",
+            {"device_id": device_id, "metric": metric},
+        )

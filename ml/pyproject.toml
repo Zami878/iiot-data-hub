@@ -1,0 +1,25 @@
+[project]
+name = "ml-training"
+version = "0.1.0"
+description = "Offline training pipeline: simulated run-to-failure data -> versioned models (ADR-010)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "simulator",  # its physics model generates labelled training episodes
+    "ml-service",  # the model bundle format and inference code, so training evaluates what serves
+]
+
+[project.scripts]
+ml-train = "ml_training.train:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+simulator = { workspace = true }
+ml-service = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "ml_training"

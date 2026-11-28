@@ -1,7 +1,7 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
 COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
 
-.PHONY: help sync lint fmt typecheck test check contracts env up down clean logs ps fault repair test-integration
+.PHONY: help sync lint fmt typecheck test check contracts env up down clean logs ps fault repair train test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -18,7 +18,7 @@ fmt: ## Auto-fix lint issues and format code
 	uv run ruff format .
 
 typecheck: ## Static type checks
-	uv run mypy libs services tests
+	uv run mypy libs services ml tests
 
 test: ## Unit tests (no containers needed)
 	uv run pytest
@@ -64,6 +64,9 @@ fault: ## Inject a fault, e.g. make fault MOTOR=motor-3 FAULT=overheating RAMP=6
 
 repair: ## Clear the fault on a motor, e.g. make repair MOTOR=motor-3
 	@curl -fsS -X DELETE http://127.0.0.1:8002/faults/$(MOTOR) -H "Authorization: Bearer $(SIM_TOKEN)"; echo
+
+train: ## Retrain the models from simulated episodes, e.g. make train VERSION=v2
+	uv run ml-train --episodes 400 --seed 7 --version $(or $(VERSION),v1)
 
 test-integration: ## Integration tests against the running stack (make up first)
 	uv run --env-file .env pytest -m integration tests/integration -v

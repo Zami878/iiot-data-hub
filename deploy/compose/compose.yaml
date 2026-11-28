@@ -187,6 +187,37 @@ services:
       timeout: 3s
       retries: 20
 
+  ml-service:
+    <<: *python-service
+    image: iiot/ml-service:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: ml-service, APT_PACKAGES: libgomp1 }
+    command: ["ml-service"]
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      influx-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8004:8004" # /predict, /model, stats
+    volumes:
+      - ../../ml/models:/models:ro # model bundles; checksums verified at load
+    environment:
+      ML_MODEL_DIR: /models/${ML_MODEL_VERSION:-v1}
+      ML_MQTT_HOST: mosquitto
+      ML_MQTT_PASSWORD: ${ML_MQTT_PASSWORD:?run make env}
+      ML_INFLUX_URL: http://influxdb:8181
+      ML_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      ML_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOME: /tmp # libraries that cache to ~ write to the tmpfs, not the read-only image
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8004/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   api-gateway:
     <<: *python-service
     image: iiot/api-gateway:dev

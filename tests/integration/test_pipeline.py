@@ -141,6 +141,58 @@ def test_feature_vectors_flow_for_every_protocol() -> None:
         assert 1400 < vectors[motor].features["speed_mean"] < 1500
 
 
+ML_SERVICE = f"http://127.0.0.1:{os.environ.get('ML_HOST_PORT', '8004')}"
+
+
+def test_every_motor_gets_a_prediction() -> None:
+    for motor in ("motor-1", "motor-2", "motor-3"):
+        body = eventually(
+            lambda m=motor: (
+                get(f"/api/v1/motors/{m}/prediction").json()
+                if get(f"/api/v1/motors/{m}/prediction").status_code == 200
+                else None
+            ),
+            timeout_s=90,
+        )
+        assert body["model_version"] == "v1"
+        assert 0 <= body["health_score"] <= 100
+    model = httpx.get(ML_SERVICE + "/model", timeout=5).json()
+    assert model["version"] == "v1"
+
+
+def test_injected_bearing_wear_is_diagnosed_by_the_live_model() -> None:
+    """Fault on the Modbus motor -> features -> model -> API says bearing wear, with RUL."""
+    auth = {"Authorization": f"Bearer {os.environ['SIM_CONTROL_TOKEN']}"}
+    fault = {"device_id": "motor-2", "type": "bearing_wear", "severity": 1.0, "ramp_s": 60}
+
+    def diagnosed() -> dict[str, Any] | None:
+        response = get("/api/v1/motors/motor-2/prediction")
+        if response.status_code != 200:
+            return None
+        body: dict[str, Any] = response.json()
+        return body if body["fault_class"] == "bearing_wear" and body["age_s"] < 30 else None
+
+    try:
+        assert (
+            httpx.post(SIMULATOR + "/faults", json=fault, headers=auth, timeout=5).status_code
+            == 201
+        )
+        prediction = eventually(diagnosed, timeout_s=150, interval_s=2)
+    finally:
+        httpx.delete(SIMULATOR + "/faults/motor-2", headers=auth, timeout=5)
+    assert prediction["health_score"] < 70
+    assert prediction["rul_hours"] is not None
+    assert prediction["top_factors"], prediction
+    assert "Bearing wear" in prediction["explanation"]
+
+
+def test_overview_has_values_and_predictions() -> None:
+    motors = get("/api/v1/overview").json()["motors"]
+    assert {m["device_id"] for m in motors} >= {"motor-1", "motor-2", "motor-3"}
+    real = [m for m in motors if m["device_id"].startswith("motor-")]
+    assert all(m["values"] for m in real)
+
+
 def test_fault_api_requires_the_token() -> None:
     fault = {"device_id": "motor-2", "type": "overheating", "severity": 1.0, "ramp_s": 0}
     assert httpx.post(SIMULATOR + "/faults", json=fault, timeout=5).status_code == 401
