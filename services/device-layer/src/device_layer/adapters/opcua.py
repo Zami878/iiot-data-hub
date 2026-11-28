@@ -20,8 +20,8 @@ from asyncua import ua
 from asyncua.client.client import Client
 from asyncua.common.node import Node
 
-from device_layer.registry import OpcUaDevice
 from iiot_common.reading import METRIC_UNITS, Metric, Quality, Reading, SourceProtocol
+from iiot_common.registry import OpcUaDevice
 
 log = logging.getLogger("device_layer.opcua")
 for noisy in ("asyncua", "asyncua.client", "asyncua.common"):
