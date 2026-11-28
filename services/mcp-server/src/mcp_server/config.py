@@ -10,5 +10,7 @@ class Settings(BaseSettings):
     api_url: str = "http://localhost:8000"  # the API gateway
     ml_url: str = "http://localhost:8004"  # the ML service (model card)
     token: SecretStr  # clients must send "Authorization: Bearer <token>"
+    cmms_url: str = "http://localhost:8007"  # write tools go to the CMMS
+    cmms_token: SecretStr
     http_port: int = 8006
     log_level: str = "INFO"
