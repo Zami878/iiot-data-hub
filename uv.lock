@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "agent",
     "api-gateway",
+    "cmms",
     "device-layer",
     "feature-service",
     "iiot-common",
@@ -298,6 +299,27 @@ wheels = [
 ]
 
 [[package]]
+name = "cmms"
+version = "0.1.0"
+source = { editable = "services/cmms" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "iiot-common" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.120" },
+    { name = "iiot-common", editable = "libs/common" },
+    { name = "pydantic-settings", specifier = ">=2.11" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "uvicorn", specifier = ">=0.38" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -579,6 +601,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "agent" },
     { name = "api-gateway" },
+    { name = "cmms" },
     { name = "device-layer" },
     { name = "feature-service" },
     { name = "iiot-common" },
@@ -602,6 +625,7 @@ dev = [
 requires-dist = [
     { name = "agent", editable = "services/agent" },
     { name = "api-gateway", editable = "services/api-gateway" },
+    { name = "cmms", editable = "services/cmms" },
     { name = "device-layer", editable = "services/device-layer" },
     { name = "feature-service", editable = "services/feature-service" },
     { name = "iiot-common", editable = "libs/common" },
