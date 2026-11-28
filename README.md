@@ -5,10 +5,11 @@ protocols, an edge layer collects and normalises their data, and analytics (pred
 agentic AI, vision) build on top. All data is **simulated**. Scope and limits are in
 [ADR-008](docs/adr/008-prototype-scope.md); progress is in [docs/STATUS.md](docs/STATUS.md).
 
-**Current milestone: M2 (predictive analytics) done.** Three simulated motors speak MQTT, Modbus TCP
+**Current milestone: M3 (assistant) done.** Three simulated motors speak MQTT, Modbus TCP
 and OPC UA; the edge Device Layer collects them; a feature service and an ML service turn the
 data into fault diagnoses, severity, time to failure and health scores with explanations; a
-React dashboard shows it live in light and dark mode.
+React dashboard shows it live in light and dark mode, and a maintenance assistant (Claude Opus 5.5
+through our own MCP server) answers questions about the plant from live data.
 
 ```
 simulator ─ motor-1 ─MQTT──────► mosquitto ─┐
@@ -45,6 +46,20 @@ make logs               # follow all service logs (JSON)
 make down               # stop (keeps data);  make clean  also deletes data
 ```
 
+## The assistant (optional)
+
+The assistant needs your own Anthropic API key. Add it to `.env` yourself (never commit it or paste
+it anywhere else), then run `make up` again:
+
+```sh
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Without a key everything else works and the Assistant view explains what is missing. Every chat is
+bounded (read-only tools, at most 6 tool rounds, rate limited) and written to an audit log (ADR-013).
+`make eval-llm` runs a fixed set of evaluation questions against the live assistant; it calls the
+model, so it costs a little money.
+
 ## Development
 
 ```sh
@@ -65,12 +80,15 @@ make help      # list all targets
 | `services/feature-service` | 60 s window features from readings (MQTT in, MQTT out) |
 | `services/ml-service` | Anomaly, fault class, severity, RUL, health score, SHAP factors |
 | `services/api-gateway` | REST API for the dashboard (and the agent, M3) |
-| `frontend/` | React dashboard (ADR-012) |
+| `services/mcp-server` | MCP server: read-only plant tools for AI agents (ADR-013) |
+| `services/agent` | The assistant: Claude + MCP tools, bounded, permissioned, audited |
+| `frontend/` | React dashboard and assistant (ADR-012) |
 | `ml/` | Training pipeline and versioned models with model cards |
 | `contracts/` | JSON Schemas generated from the code (`make contracts`) |
 | `deploy/` | Dockerfile, Compose stack, Mosquitto config, device registry (the plant's motor list) |
 | `tests/contract` | Simulator ↔ Device Layer agreement for every protocol |
 | `tests/integration` | End-to-end checks against the running stack |
+| `tests/llm_evals` | Assistant evaluation questions (opt-in, costs money) |
 | `docs/adr/` | Architecture decisions: start with ADR-008 |
 
 ## Security notes
