@@ -40,5 +40,6 @@ async def test_model_info(tools: PlantTools) -> None:
     assert "confusion_matrix" not in info["test_metrics"]
 
 
-def test_every_tool_is_read_only_in_m3() -> None:
-    assert set(PERMISSIONS.values()) == {"read"}
+def test_only_ticket_tools_can_write() -> None:
+    writes = {name for name, level in PERMISSIONS.items() if level == "write"}
+    assert writes == {"create_ticket", "schedule_maintenance"}

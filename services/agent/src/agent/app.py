@@ -12,9 +12,10 @@ from pydantic import BaseModel, Field, StringConstraints
 from agent import audit
 from agent.claude import ClaudeClient
 from agent.config import Settings
-from agent.loop import ChatResult, LoopConfig, ModelClient, ToolExecutor, run_chat
+from agent.loop import ChatResult, LoopConfig, ModelClient, ProposedAction, ToolExecutor, run_chat
 from agent.mcp_tools import McpTools
 from agent.policy import MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS, RateLimiter, allowed_tools
+from agent.proposals import ProposalError, ProposalStore
 from mcp_server.tools import PERMISSIONS
 
 log = logging.getLogger("agent")
@@ -41,10 +42,17 @@ class ToolCallView(BaseModel):
     ms: int
 
 
+class ProposalView(BaseModel):
+    id: str
+    tool: str
+    arguments: dict[str, object]
+
+
 class ChatResponse(BaseModel):
     request_id: str
     answer: str
     tool_calls: list[ToolCallView]
+    proposals: list[ProposalView]
     model: str
     stop_reason: str
 
@@ -58,6 +66,8 @@ def create_app(
         settings.mcp_url, settings.mcp_token.get_secret_value()
     )
     allowed = allowed_tools(PERMISSIONS, settings.allowed_permissions)
+    proposable = allowed_tools(PERMISSIONS, settings.proposal_permissions) - allowed
+    store = ProposalStore()
     limiter = RateLimiter(settings.max_chats_per_minute)
     loop_config = LoopConfig(
         settings.model, settings.effort, settings.max_tokens, settings.max_tool_rounds
@@ -103,6 +113,12 @@ def create_app(
                 status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions; please wait a minute."
             )
         try:
+
+            def propose(tool: str, arguments: dict[str, object]) -> ProposedAction:
+                p = store.create(tool, arguments, request.message)
+                audit.write(audit.decision(p.view(), "proposed", request_id), settings.audit_path)
+                return ProposedAction(p.id, p.tool, p.arguments)
+
             result = await run_chat(
                 llm,
                 executor,
@@ -110,6 +126,8 @@ def create_app(
                 loop_config,
                 [t.model_dump() for t in request.history],
                 request.message,
+                proposable,
+                propose,
             )
         except anthropic.APIStatusError as exc:
             log.warning(
@@ -136,8 +154,40 @@ def create_app(
                 ToolCallView(name=c.name, input=c.input, ok=c.ok, ms=c.ms)
                 for c in result.tool_calls
             ],
+            proposals=[
+                ProposalView(id=p.id, tool=p.tool, arguments=p.arguments) for p in result.proposals
+            ],
             model=result.model,
             stop_reason=result.stop_reason,
         )
+
+    @app.get("/proposals")
+    async def list_proposals() -> list[dict[str, object]]:
+        return [p.view() for p in store.list()]
+
+    @app.post("/proposals/{proposal_id}/approve")
+    async def approve(proposal_id: str) -> dict[str, object]:
+        """Run the proposed write exactly as recorded. The decision and outcome are audited."""
+        try:
+            proposal = store.take_pending(proposal_id)
+        except ProposalError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        proposal.status = "approved"  # claimed before the call: a double click can't run it twice
+        text, is_error = await executor.call(proposal.tool, proposal.arguments)
+        proposal.result = text[:2000]
+        if is_error:
+            proposal.status = "failed"
+        audit.write(audit.decision(proposal.view(), proposal.status, None), settings.audit_path)
+        return proposal.view()
+
+    @app.post("/proposals/{proposal_id}/reject")
+    async def reject(proposal_id: str) -> dict[str, object]:
+        try:
+            proposal = store.take_pending(proposal_id)
+        except ProposalError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        proposal.status = "rejected"
+        audit.write(audit.decision(proposal.view(), "rejected", None), settings.audit_path)
+        return proposal.view()
 
     return app

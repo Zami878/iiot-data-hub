@@ -1,0 +1,11 @@
+# Mock spare-parts catalogue and stock for the mock CMMS (ADR-014). Seeded at first start;
+# afterwards stock lives in the CMMS database (ticket reservations change it).
+parts:
+  - { sku: BRG-6309-2RS, name: "Ball bearing 6309-2RS (drive end)", stock: 4, lead_time_days: 3 }
+  - { sku: BRG-6209-2RS, name: "Ball bearing 6209-2RS (non-drive end)", stock: 2, lead_time_days: 3 }
+  - { sku: GRS-LIX-400, name: "Bearing grease, lithium complex, 400 g", stock: 12, lead_time_days: 2 }
+  - { sku: FAN-CL-160, name: "Motor cooling fan 160 mm", stock: 1, lead_time_days: 5 }
+  - { sku: FLT-AIR-160, name: "Air intake filter 160 mm", stock: 6, lead_time_days: 2 }
+  - { sku: CPL-JAW-28, name: "Jaw coupling spider, 28 mm", stock: 3, lead_time_days: 4 }
+  - { sku: BAL-WGT-KIT, name: "Rotor balancing weight kit", stock: 2, lead_time_days: 7 }
+  - { sku: CON-3P-25, name: "Contactor 3-pole 25 A", stock: 0, lead_time_days: 10 }

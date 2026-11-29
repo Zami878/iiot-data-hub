@@ -1,7 +1,10 @@
 """The plant tools, as plain async functions over the API (easy to test without MCP).
 
-Every tool is READ-ONLY in M3. Inputs are validated here as well as by the MCP schema, because
-the caller is an AI model and its arguments are untrusted. Outputs are compact summaries: the
+Read tools use the API gateway. The two WRITE tools (create_ticket, schedule_maintenance) call the
+CMMS; the agent only ever runs them after a person approved the exact call (ADR-014).
+
+Inputs are validated here as well as by the MCP schema, because the caller is an AI model and its
+arguments are untrusted. Outputs are compact summaries: the
 model reads every token we return, so a trend is a dozen numbers, not 180 raw points.
 """
 
@@ -27,7 +30,13 @@ PERMISSIONS: dict[str, Literal["read", "write"]] = {
     "get_motor_status": "read",
     "get_trend": "read",
     "get_model_info": "read",
+    "get_prescription": "read",
+    "check_parts": "read",
+    "list_tickets": "read",
+    "create_ticket": "write",
+    "schedule_maintenance": "write",
 }
+Priority = Literal["low", "medium", "high", "urgent"]
 
 
 class ToolInputError(ValueError):
@@ -76,9 +85,12 @@ def _prediction_summary(p: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 class PlantTools:
-    def __init__(self, api: httpx.AsyncClient, ml: httpx.AsyncClient) -> None:
+    def __init__(
+        self, api: httpx.AsyncClient, ml: httpx.AsyncClient, cmms: httpx.AsyncClient | None = None
+    ) -> None:
         self._api = api
         self._ml = ml
+        self._cmms = cmms
 
     async def _get(self, client: httpx.AsyncClient, path: str, **params: Any) -> Any:
         response = await client.get(path, params=params or None)
@@ -164,4 +176,83 @@ class PlantTools:
                 k: v for k, v in card["metrics_test"].items() if k != "confusion_matrix"
             },
             "limitations": card["limitations"],
+        }
+
+    async def get_prescription(self, motor_id: str) -> dict[str, Any]:
+        check_motor_id(motor_id)
+        result: dict[str, Any] = await self._get(
+            self._api, f"/api/v1/motors/{motor_id}/prescription"
+        )
+        return result
+
+    async def check_parts(self) -> dict[str, Any]:
+        return {"parts": await self._get(self._api, "/api/v1/parts")}
+
+    async def list_tickets(self, motor_id: str | None = None) -> dict[str, Any]:
+        params = {"motor_id": check_motor_id(motor_id)} if motor_id else {}
+        tickets = await self._get(self._api, "/api/v1/tickets", **params)
+        return {
+            "tickets": [
+                {
+                    k: t[k]
+                    for k in (
+                        "id",
+                        "motor_id",
+                        "title",
+                        "priority",
+                        "status",
+                        "scheduled_start",
+                        "created_at",
+                    )
+                }
+                for t in tickets[:20]
+            ]
+        }
+
+    async def _write(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        if self._cmms is None:
+            raise ToolInputError("writing to the CMMS is not configured")
+        response = await self._cmms.post(path, json=body)
+        if response.status_code in (404, 409, 422):
+            raise ToolInputError(f"the CMMS refused: {response.json().get('detail')}")
+        response.raise_for_status()
+        result: dict[str, Any] = response.json()
+        return result
+
+    async def create_ticket(
+        self,
+        motor_id: str,
+        title: str,
+        description: str,
+        priority: str,
+        parts: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        check_motor_id(motor_id)
+        if priority not in ("low", "medium", "high", "urgent"):
+            raise ToolInputError("priority must be low, medium, high or urgent")
+        ticket = await self._write(
+            "/tickets",
+            {
+                "motor_id": motor_id,
+                "title": title,
+                "description": description,
+                "priority": priority,
+                "parts": parts or [],
+                "created_by": "assistant (approved by a person)",
+            },
+        )
+        return {
+            "created": ticket["id"],
+            "status": ticket["status"],
+            "reserved_parts": ticket["reserved"],
+        }
+
+    async def schedule_maintenance(self, ticket_id: str, start: str) -> dict[str, Any]:
+        if not re.fullmatch(r"T-\d{4,}", ticket_id):
+            raise ToolInputError("ticket_id must look like T-0001")
+        ticket = await self._write(f"/tickets/{ticket_id}/schedule", {"start": start})
+        return {
+            "ticket": ticket["id"],
+            "status": ticket["status"],
+            "scheduled_start": ticket["scheduled_start"],
         }

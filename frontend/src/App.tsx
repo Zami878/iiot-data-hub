@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { Assistant } from "./components/Assistant";
 import { Kpis } from "./components/Kpis";
+import { Maintenance } from "./components/Maintenance";
 import { MotorDetail } from "./components/MotorDetail";
 import { MotorTable } from "./components/MotorTable";
 import { PredictionPanel } from "./components/PredictionPanel";
@@ -34,10 +35,12 @@ function MoonIcon() {
   );
 }
 
-type View = "overview" | "assistant";
+type View = "overview" | "maintenance" | "assistant";
 
 function viewFromHash(): View {
-  return window.location.hash === "#assistant" ? "assistant" : "overview";
+  if (window.location.hash === "#assistant") return "assistant";
+  if (window.location.hash === "#maintenance") return "maintenance";
+  return "overview";
 }
 
 /** The current view follows the URL hash, so links and the back button work. */
@@ -111,12 +114,22 @@ export function App() {
           <span className="navlink" aria-disabled="true">
             Alerts {attention > 0 && <span className="count-badge num" aria-label={`${attention} motors need attention`}>{attention}</span>}
           </span>
-          <span className="navlink" aria-disabled="true">Maintenance <span className="faint" style={{ fontSize: 11 }}>soon</span></span>
+          <a className="navlink" href="#maintenance" aria-current={view === "maintenance" ? "page" : undefined}>Maintenance</a>
           <a className="navlink" href="#assistant" aria-current={view === "assistant" ? "page" : undefined}>Assistant</a>
         </nav>
 
         <main className="main" id="main">
-          {view === "assistant" ? (
+          {view === "maintenance" ? (
+            <>
+              <div className="page-head">
+                <div>
+                  <h1>Maintenance</h1>
+                  <p>What to do, which parts, and the work orders. Assistant proposals wait here for your approval.</p>
+                </div>
+              </div>
+              <Maintenance motors={motors} />
+            </>
+          ) : view === "assistant" ? (
             <>
               <div className="page-head">
                 <div>
