@@ -1,12 +1,13 @@
 """Agent service: POST /chat runs one bounded, audited conversation turn (ADR-013)."""
 
 import logging
+import re
 import time
 import uuid
 from typing import Annotated, Literal
 
 import anthropic
-from fastapi import FastAPI, HTTPException, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from agent import audit
@@ -165,8 +166,15 @@ def create_app(
     async def list_proposals() -> list[dict[str, object]]:
         return [p.view() for p in store.list()]
 
+    def approver(request: Request) -> str:
+        """Who decided: the gateway forwards the signed-in user (ADR-016); the agent is internal."""
+        name = request.headers.get("x-authenticated-user", "")
+        return (
+            name if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", name) else "unknown (no signed-in user)"
+        )
+
     @app.post("/proposals/{proposal_id}/approve")
-    async def approve(proposal_id: str) -> dict[str, object]:
+    async def approve(proposal_id: str, request: Request) -> dict[str, object]:
         """Run the proposed write exactly as recorded. The decision and outcome are audited."""
         try:
             proposal = store.take_pending(proposal_id)
@@ -177,17 +185,23 @@ def create_app(
         proposal.result = text[:2000]
         if is_error:
             proposal.status = "failed"
-        audit.write(audit.decision(proposal.view(), proposal.status, None), settings.audit_path)
+        audit.write(
+            audit.decision(proposal.view(), proposal.status, None, approver(request)),
+            settings.audit_path,
+        )
         return proposal.view()
 
     @app.post("/proposals/{proposal_id}/reject")
-    async def reject(proposal_id: str) -> dict[str, object]:
+    async def reject(proposal_id: str, request: Request) -> dict[str, object]:
         try:
             proposal = store.take_pending(proposal_id)
         except ProposalError as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
         proposal.status = "rejected"
-        audit.write(audit.decision(proposal.view(), "rejected", None), settings.audit_path)
+        audit.write(
+            audit.decision(proposal.view(), "rejected", None, approver(request)),
+            settings.audit_path,
+        )
         return proposal.view()
 
     return app

@@ -16,5 +16,6 @@ def main() -> None:
         settings.token.get_secret_value(),
         settings.cmms_url,
         settings.cmms_token.get_secret_value(),
+        settings.api_token.get_secret_value() if settings.api_token else None,
     )
     uvicorn.run(app, host=LISTEN_HOST, port=settings.http_port, log_config=None)

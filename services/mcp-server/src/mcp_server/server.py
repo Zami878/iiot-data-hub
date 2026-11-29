@@ -131,10 +131,18 @@ def require_bearer(app: ASGIApp, token: str) -> ASGIApp:
     return guarded
 
 
-def create_app(api_url: str, ml_url: str, token: str, cmms_url: str, cmms_token: str) -> ASGIApp:
+def create_app(
+    api_url: str,
+    ml_url: str,
+    token: str,
+    cmms_url: str,
+    cmms_token: str,
+    api_token: str | None = None,
+) -> ASGIApp:
     cmms_headers = {"Authorization": f"Bearer {cmms_token}"}
+    api_headers = {"Authorization": f"Bearer {api_token}"} if api_token else {}
     tools = PlantTools(
-        httpx.AsyncClient(base_url=api_url, timeout=10),
+        httpx.AsyncClient(base_url=api_url, timeout=10, headers=api_headers),
         httpx.AsyncClient(base_url=ml_url, timeout=10),
         httpx.AsyncClient(base_url=cmms_url, timeout=10, headers=cmms_headers),
     )

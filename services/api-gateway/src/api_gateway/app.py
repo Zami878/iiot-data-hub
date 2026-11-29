@@ -17,7 +17,18 @@ import httpx
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, StringConstraints
 
+from api_gateway.auth import (
+    COOKIE,
+    LoginLimiter,
+    Sessions,
+    User,
+    UserStore,
+    current_user,
+    make_middleware,
+    require,
+)
 from api_gateway.config import Settings
 from api_gateway.models import (
     History,
@@ -138,7 +149,21 @@ def unavailable(exc: StorageError) -> HTTPException:
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "database unavailable")
 
 
+class LoginRequest(BaseModel):
+    username: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
 def create_app(settings: Settings) -> FastAPI:
+    sessions: Sessions | None = None
+    users: UserStore | None = None
+    if settings.auth_required:
+        if not (settings.users_path and settings.jwt_secret):
+            raise RuntimeError("auth is required: set API_USERS_PATH and API_JWT_SECRET (make env)")
+        users = UserStore(settings.users_path)
+        sessions = Sessions(settings.jwt_secret.get_secret_value(), settings.session_hours)
+    limiter = LoginLimiter()
+    service_token = settings.service_token.get_secret_value() if settings.service_token else None
     registry = load_registry(settings.registry_path) if settings.registry_path else None
 
     async def plant_devices(store: ReadingQueries) -> list[str]:
@@ -169,6 +194,7 @@ def create_app(settings: Settings) -> FastAPI:
         await app.state.cmms.aclose()
 
     app = FastAPI(title="IIoT Data Hub API", version="0.2.0", lifespan=lifespan)
+    app.middleware("http")(make_middleware(sessions, service_token))
 
     @app.middleware("http")
     async def security_headers(
@@ -189,6 +215,46 @@ def create_app(settings: Settings) -> FastAPI:
         if not ok:
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"database_reachable": ok}
+
+    @app.post("/api/v1/auth/login", tags=["auth"])
+    async def login(body: LoginRequest, request: Request, response: Response) -> dict[str, str]:
+        """Check username and password; on success set the session cookie (ADR-016)."""
+        if users is None or sessions is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "login is disabled")
+        client = request.client.host if request.client else "unknown"
+        keys = (f"user:{body.username}", f"ip:{client}")
+        if limiter.blocked(*keys):
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Too many failed sign-ins. Try again in a few minutes.",
+            )
+        user = users.verify(body.username, body.password)
+        if user is None:
+            limiter.failed(*keys)
+            log.warning("sign-in failed", extra={"username": body.username[:64], "client": client})
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong username or password.")
+        response.set_cookie(
+            COOKIE,
+            sessions.issue(user),
+            max_age=int(settings.session_hours * 3600),
+            httponly=True,
+            samesite="strict",
+            secure=settings.cookie_secure,
+            path="/",
+        )
+        log.info("signed in", extra={"username": user.username, "role": user.role})
+        return {"username": user.username, "role": user.role}
+
+    @app.post("/api/v1/auth/logout", tags=["auth"])
+    async def logout(response: Response) -> dict[str, str]:
+        response.delete_cookie(
+            COOKIE, path="/", samesite="strict", httponly=True, secure=settings.cookie_secure
+        )
+        return {"status": "signed out"}
+
+    @app.get("/api/v1/auth/me", tags=["auth"])
+    async def me(user: Annotated[User, Depends(current_user)]) -> dict[str, str]:
+        return {"username": user.username, "role": user.role}
 
     @app.get("/api/v1/motors", tags=["motors"])
     async def list_motors(store: Store) -> MotorList:
@@ -328,7 +394,9 @@ def create_app(settings: Settings) -> FastAPI:
         )
 
     @app.post("/api/v1/vision/inspect", tags=["quality"])
-    async def vision_inspect(request: Request, vision: Vision) -> JSONResponse:
+    async def vision_inspect(
+        request: Request, vision: Vision, _: Annotated[User, Depends(require("maintenance"))]
+    ) -> JSONResponse:
         """Inspect an uploaded PNG (max 1 MB)."""
         data = await request.body()
         if len(data) > MAX_UPLOAD_BYTES:
@@ -345,11 +413,17 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/v1/agent/proposals/{proposal_id}/{decision}", tags=["assistant"])
     async def decide(
         agent: Agent,
+        user: Annotated[User, Depends(require("maintenance"))],
         proposal_id: Annotated[str, PathParam(pattern=r"^P-[0-9a-f]{8}$")],
         decision: Annotated[str, PathParam(pattern=r"^(approve|reject)$")],
     ) -> JSONResponse:
         """Approve (run exactly as proposed) or reject an assistant proposal (ADR-014)."""
-        return await forward(agent, "POST", f"/proposals/{proposal_id}/{decision}")
+        return await forward(
+            agent,
+            "POST",
+            f"/proposals/{proposal_id}/{decision}",
+            headers={"X-Authenticated-User": user.username},
+        )
 
     @app.post("/api/v1/agent/chat", tags=["assistant"])
     async def agent_chat(
