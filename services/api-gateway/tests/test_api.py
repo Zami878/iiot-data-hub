@@ -69,7 +69,7 @@ def store() -> FakeStore:
 
 @pytest.fixture
 def client(store: FakeStore) -> Iterator[TestClient]:
-    app = create_app(Settings(influx_token="unused", stale_after_s=10))
+    app = create_app(Settings(influx_token="unused", auth_required=False, stale_after_s=10))
     app.dependency_overrides[get_store] = lambda: store
     with TestClient(app) as c:
         yield c
@@ -185,7 +185,7 @@ def test_registry_defines_the_plant_motors(store: FakeStore, tmp_path: Path) -> 
         "  - {device_id: motor-1, protocol: mqtt}\n"
         "  - {device_id: motor-7, protocol: mqtt}\n"
     )
-    app = create_app(Settings(influx_token="unused", registry_path=registry))
+    app = create_app(Settings(influx_token="unused", auth_required=False, registry_path=registry))
     app.dependency_overrides[get_store] = lambda: store
     store.rows = {
         "motor-1": [row("load", 60.0, "percent", 1)],
@@ -205,7 +205,7 @@ def test_agent_chat_is_forwarded_with_status_and_body(store: FakeStore) -> None:
         seen.append(json.loads(request.content))
         return httpx.Response(429, json={"detail": "Too many questions; please wait a minute."})
 
-    app = create_app(Settings(influx_token="unused"))
+    app = create_app(Settings(influx_token="unused", auth_required=False))
     app.dependency_overrides[get_store] = lambda: store
     fake_agent = httpx.AsyncClient(
         transport=httpx.MockTransport(agent_handler), base_url="http://agent"
@@ -222,7 +222,7 @@ def test_agent_unreachable_gives_503(store: FakeStore) -> None:
     def down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
-    app = create_app(Settings(influx_token="unused"))
+    app = create_app(Settings(influx_token="unused", auth_required=False))
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_agent] = lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(down), base_url="http://agent"
@@ -239,7 +239,7 @@ def test_prescription_sends_the_latest_prediction_to_the_cmms(store: FakeStore) 
         return httpx.Response(200, json={"motor_id": "motor-2", "urgency": "urgent"})
 
     store.predictions["motor-2"] = PREDICTION_ROW
-    app = create_app(Settings(influx_token="unused"))
+    app = create_app(Settings(influx_token="unused", auth_required=False))
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_cmms] = lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(cmms_handler), base_url="http://cmms"
@@ -258,7 +258,7 @@ def test_proposal_decisions_are_validated_before_forwarding(store: FakeStore) ->
         paths.append(request.url.path)
         return httpx.Response(200, json={"status": "approved"})
 
-    app = create_app(Settings(influx_token="unused"))
+    app = create_app(Settings(influx_token="unused", auth_required=False))
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_agent] = lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(agent_handler), base_url="http://agent"
@@ -271,7 +271,7 @@ def test_proposal_decisions_are_validated_before_forwarding(store: FakeStore) ->
 
 
 def test_vision_inputs_are_validated_before_forwarding(store: FakeStore) -> None:
-    app = create_app(Settings(influx_token="unused"))
+    app = create_app(Settings(influx_token="unused", auth_required=False))
     app.dependency_overrides[get_store] = lambda: store
     with TestClient(app) as c:
         assert c.get("/api/v1/vision/images/../../etc.png").status_code in (404, 422)
