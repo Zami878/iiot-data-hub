@@ -268,3 +268,13 @@ def test_proposal_decisions_are_validated_before_forwarding(store: FakeStore) ->
         assert c.post("/api/v1/agent/proposals/P-1a2b3c4d/delete").status_code == 422
         assert c.post("/api/v1/agent/proposals/../../chat/approve").status_code in (404, 422)
     assert paths == ["/proposals/P-1a2b3c4d/approve"]
+
+
+def test_vision_inputs_are_validated_before_forwarding(store: FakeStore) -> None:
+    app = create_app(Settings(influx_token="unused"))
+    app.dependency_overrides[get_store] = lambda: store
+    with TestClient(app) as c:
+        assert c.get("/api/v1/vision/images/../../etc.png").status_code in (404, 422)
+        assert c.get("/api/v1/vision/images/part-1.png").status_code == 422
+        too_big = b"x" * 1_000_001
+        assert c.post("/api/v1/vision/inspect", content=too_big).status_code == 413

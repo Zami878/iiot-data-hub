@@ -5,13 +5,14 @@ protocols, an edge layer collects and normalises their data, and analytics (pred
 agentic AI, vision) build on top. All data is **simulated**. Scope and limits are in
 [ADR-008](docs/adr/008-prototype-scope.md); progress is in [docs/STATUS.md](docs/STATUS.md).
 
-**Current milestone: M4 (prescriptions and tickets) done.** Three simulated motors speak MQTT, Modbus TCP
+**Current milestone: M5 (vision) done.** Three simulated motors speak MQTT, Modbus TCP
 and OPC UA; the edge Device Layer collects them; a feature service and an ML service turn the
 data into fault diagnoses, severity, time to failure and health scores with explanations; a
 React dashboard shows it live in light and dark mode, and a maintenance assistant (Claude Opus 5.5
 through our own MCP server) answers questions about the plant from live data. A rule-based prescription engine and a mock CMMS
 turn diagnoses into actions, parts and work orders; the assistant can draft tickets, but nothing is
-written until a person approves it (ADR-014).
+written until a person approves it (ADR-014). A simulated inspection camera photographs every part and
+a vision model flags scratches, spots and cracks with their location (ADR-015).
 
 ```
 simulator ─ motor-1 ─MQTT──────► mosquitto ─┐
@@ -69,7 +70,8 @@ make sync      # install all Python dependencies from uv.lock
 make check     # Python: lint + type check + unit and contract tests
 make ui-check  # dashboard: lint + type check + tests + build
 make ui-dev    # dashboard with hot reload on http://127.0.0.1:5173 (needs make up)
-make train     # retrain the ML models from simulated run-to-failure episodes
+make train     # retrain the motor models from simulated run-to-failure episodes
+uv run vision-train  # retrain the vision model from synthetic images
 uv run pre-commit install   # run the fast checks before every commit
 make help      # list all targets
 ```
@@ -84,6 +86,7 @@ make help      # list all targets
 | `services/api-gateway` | REST API for the dashboard (and the agent, M3) |
 | `services/mcp-server` | MCP server: read-only plant tools for AI agents (ADR-013) |
 | `services/agent` | The assistant: Claude + MCP tools, bounded, permissioned, audited, writes need approval |
+| `services/vision-service` | Simulated inspection camera, synthetic images, defect classifier (ADR-015) |
 | `services/cmms` | Mock CMMS: spare parts, tickets, schedules, prescription rules (ADR-014) |
 | `frontend/` | React dashboard and assistant (ADR-012) |
 | `ml/` | Training pipeline and versioned models with model cards |

@@ -1,0 +1,28 @@
+[project]
+name = "vision-service"
+version = "0.1.0"
+description = "Simulated inspection camera and defect classifier for Line A (ADR-015)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "iiot-common",
+    "fastapi>=0.120",
+    "lightgbm>=4.7",          # defect classifier (MIT)
+    "numpy>=2.3",
+    "pillow>=13.0",           # PNG encode/decode (MIT-CMU)
+    "pydantic-settings>=2.11",
+    "uvicorn>=0.38",
+]
+
+[project.scripts]
+vision-service = "vision_service.__main__:main"
+vision-train = "vision_service.train:main"
+
+[tool.uv.sources]
+iiot-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vision_service"
