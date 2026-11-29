@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Assistant } from "./components/Assistant";
 import { Kpis } from "./components/Kpis";
 import { Maintenance } from "./components/Maintenance";
+import { Quality } from "./components/Quality";
 import { MotorDetail } from "./components/MotorDetail";
 import { MotorTable } from "./components/MotorTable";
 import { PredictionPanel } from "./components/PredictionPanel";
@@ -35,11 +36,12 @@ function MoonIcon() {
   );
 }
 
-type View = "overview" | "maintenance" | "assistant";
+type View = "overview" | "maintenance" | "quality" | "assistant";
 
 function viewFromHash(): View {
   if (window.location.hash === "#assistant") return "assistant";
   if (window.location.hash === "#maintenance") return "maintenance";
+  if (window.location.hash === "#quality") return "quality";
   return "overview";
 }
 
@@ -114,12 +116,23 @@ export function App() {
           <span className="navlink" aria-disabled="true">
             Alerts {attention > 0 && <span className="count-badge num" aria-label={`${attention} motors need attention`}>{attention}</span>}
           </span>
+          <a className="navlink" href="#quality" aria-current={view === "quality" ? "page" : undefined}>Quality</a>
           <a className="navlink" href="#maintenance" aria-current={view === "maintenance" ? "page" : undefined}>Maintenance</a>
           <a className="navlink" href="#assistant" aria-current={view === "assistant" ? "page" : undefined}>Assistant</a>
         </nav>
 
         <main className="main" id="main">
-          {view === "maintenance" ? (
+          {view === "quality" ? (
+            <>
+              <div className="page-head">
+                <div>
+                  <h1>Quality</h1>
+                  <p>Every part from Line A is photographed and checked for scratches, spots and cracks.</p>
+                </div>
+              </div>
+              <Quality />
+            </>
+          ) : view === "maintenance" ? (
             <>
               <div className="page-head">
                 <div>
