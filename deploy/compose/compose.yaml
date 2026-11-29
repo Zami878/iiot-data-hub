@@ -237,6 +237,7 @@ services:
       API_REGISTRY_PATH: /etc/iiot/devices.yaml
       API_AGENT_URL: http://agent:8005
       API_CMMS_URL: http://cmms:8007
+      API_VISION_URL: http://vision-service:8008
       API_CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
       API_INFLUX_URL: http://influxdb:8181
       API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
@@ -266,6 +267,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Vision quality check: simulated Line A inspection camera + defect classifier (ADR-015).
+  vision-service:
+    <<: *python-service
+    image: iiot/vision-service:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python-service.Dockerfile
+      args: { SERVICE: vision-service, APT_PACKAGES: libgomp1 }
+    command: ["vision-service"]
+    depends_on:
+      influx-init:
+        condition: service_completed_successfully
+    volumes:
+      - ../../ml/models:/models:ro
+    environment:
+      VISION_MODEL_DIR: /models/vision-v1
+      VISION_INFLUX_URL: http://influxdb:8181
+      VISION_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
+      VISION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOME: /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8008/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # Mock CMMS: spare parts, tickets, schedules, prescription rules (ADR-014). Internal only.
   cmms:

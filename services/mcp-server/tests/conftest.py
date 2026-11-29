@@ -64,6 +64,22 @@ def handler(request: httpx.Request) -> httpx.Response:
     if request.url.path.endswith("/history"):
         points = [{"t": NOW, "v": float(i)} for i in range(60)]
         return httpx.Response(200, json={"points": points})
+    if request.url.path == "/api/v1/vision/stats":
+        return httpx.Response(
+            200, json={"inspected": 50, "failed": 4, "defects": {"spot": 3, "crack": 1}}
+        )
+    if request.url.path == "/api/v1/vision/inspections":
+        records = [
+            {
+                "id": f"part-{i:06d}",
+                "verdict": "fail" if i < 4 else "pass",
+                "defect": "spot" if i < 4 else "ok",
+                "confidence": 0.97,
+                "ts": NOW,
+            }
+            for i in range(50)
+        ]
+        return httpx.Response(200, json=records)
     if request.url.path == "/model":
         return httpx.Response(
             200,

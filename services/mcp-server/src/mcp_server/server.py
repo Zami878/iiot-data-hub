@@ -72,6 +72,12 @@ def build_server(tools: PlantTools) -> MCPServer:
         """Recent maintenance tickets (newest first), optionally for one motor."""
         return await tools.list_tickets(motor_id)
 
+    @server.tool(annotations=READ_ONLY)
+    async def get_quality_summary() -> dict[str, Any]:
+        """Product quality from the Line A inspection camera: parts inspected, failed, defect mix
+        (scratch, spot, crack) over the last 50 parts, and the most recent failures."""
+        return await tools.get_quality_summary()
+
     @server.tool(annotations=WRITE)
     async def create_ticket(
         motor_id: str,
