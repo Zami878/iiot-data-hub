@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     registry_path: Path | None = None  # the plant's device list; None = list whatever reports
     agent_url: str = "http://localhost:8005"  # the assistant (ADR-013)
     cmms_url: str = "http://localhost:8007"  # the mock CMMS (ADR-014)
+    vision_url: str = "http://localhost:8008"  # the vision quality check (ADR-015)
     cmms_token: SecretStr | None = None
     influx_url: str = "http://localhost:8181"
     influx_token: SecretStr
