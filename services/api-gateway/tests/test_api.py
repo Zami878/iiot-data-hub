@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from api_gateway.app import create_app, get_agent, get_store, parse_influx_time
+from api_gateway.app import create_app, get_agent, get_cmms, get_store, parse_influx_time
 from api_gateway.config import Settings
 from iiot_common.storage import StorageError
 
@@ -229,3 +229,42 @@ def test_agent_unreachable_gives_503(store: FakeStore) -> None:
     )
     with TestClient(app) as c:
         assert c.post("/api/v1/agent/chat", json={"message": "hi"}).status_code == 503
+
+
+def test_prescription_sends_the_latest_prediction_to_the_cmms(store: FakeStore) -> None:
+    sent: list[dict[str, Any]] = []
+
+    def cmms_handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"motor_id": "motor-2", "urgency": "urgent"})
+
+    store.predictions["motor-2"] = PREDICTION_ROW
+    app = create_app(Settings(influx_token="unused"))
+    app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_cmms] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(cmms_handler), base_url="http://cmms"
+    )
+    with TestClient(app) as c:
+        assert c.get("/api/v1/motors/motor-2/prescription").json()["urgency"] == "urgent"
+        assert c.get("/api/v1/motors/motor-1/prescription").status_code == 404  # no prediction yet
+    assert sent[0]["motor_id"] == "motor-2"
+    assert sent[0]["prediction"]["fault_class"] == "bearing_wear"
+
+
+def test_proposal_decisions_are_validated_before_forwarding(store: FakeStore) -> None:
+    paths: list[str] = []
+
+    def agent_handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(200, json={"status": "approved"})
+
+    app = create_app(Settings(influx_token="unused"))
+    app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_agent] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(agent_handler), base_url="http://agent"
+    )
+    with TestClient(app) as c:
+        assert c.post("/api/v1/agent/proposals/P-1a2b3c4d/approve").status_code == 200
+        assert c.post("/api/v1/agent/proposals/P-1a2b3c4d/delete").status_code == 422
+        assert c.post("/api/v1/agent/proposals/../../chat/approve").status_code in (404, 422)
+    assert paths == ["/proposals/P-1a2b3c4d/approve"]

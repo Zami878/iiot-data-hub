@@ -100,6 +100,7 @@ export interface ChatReply {
   request_id: string;
   answer: string;
   tool_calls: ToolCall[];
+  proposals: ProposalSummary[];
   model: string;
   stop_reason: string;
 }
@@ -122,4 +123,78 @@ export async function askAssistant(message: string, history: ChatTurn[]): Promis
     throw new ApiError(response.status, detail);
   }
   return (await response.json()) as ChatReply;
+}
+
+export type Urgency = "none" | "low" | "medium" | "high" | "urgent";
+
+export interface PrescribedPart {
+  sku: string;
+  name: string;
+  qty: number;
+  in_stock: number;
+  available: boolean;
+  lead_time_days: number;
+}
+
+export interface Prescription {
+  motor_id: string;
+  rule_version: string;
+  fault: string;
+  urgency: Urgency;
+  act_within_hours: number | null;
+  actions: string[];
+  parts: PrescribedPart[];
+  all_parts_available: boolean;
+  downtime_hours: number;
+  skill: string | null;
+  basis: string;
+}
+
+export interface Ticket {
+  id: string;
+  motor_id: string;
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "open" | "scheduled" | "in_progress" | "done" | "cancelled";
+  created_at: string;
+  created_by: string;
+  scheduled_start: string | null;
+  parts: { sku: string; qty: number }[];
+}
+
+export interface Part {
+  sku: string;
+  name: string;
+  stock: number;
+  lead_time_days: number;
+}
+
+export interface ProposalSummary {
+  id: string;
+  tool: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface Proposal extends ProposalSummary {
+  question: string;
+  status: "pending" | "approved" | "rejected" | "expired" | "failed";
+  result: string | null;
+  created_at: number;
+  expires_in_s: number;
+}
+
+export const fetchPrescription = (deviceId: string, signal?: AbortSignal) =>
+  getJson<Prescription>(`/api/v1/motors/${encodeURIComponent(deviceId)}/prescription`, signal);
+export const fetchTickets = (signal?: AbortSignal) => getJson<Ticket[]>("/api/v1/tickets", signal);
+export const fetchParts = (signal?: AbortSignal) => getJson<Part[]>("/api/v1/parts", signal);
+export const fetchProposals = (signal?: AbortSignal) => getJson<Proposal[]>("/api/v1/agent/proposals", signal);
+
+export async function decideProposal(id: string, decision: "approve" | "reject"): Promise<Proposal> {
+  const response = await fetch(`/api/v1/agent/proposals/${encodeURIComponent(id)}/${decision}`, { method: "POST" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, body.detail ?? `Decision failed (${response.status})`);
+  }
+  return (await response.json()) as Proposal;
 }
