@@ -1,0 +1,80 @@
+{
+  "version": "vision-v1",
+  "features": [
+    "res_max",
+    "res_p99",
+    "res_p999",
+    "res_std",
+    "n_anomalous",
+    "dark_fraction",
+    "box_w",
+    "box_h",
+    "fill_ratio",
+    "elongation",
+    "straightness",
+    "axis_length",
+    "minor_axis"
+  ],
+  "classes": [
+    "ok",
+    "scratch",
+    "spot",
+    "crack"
+  ],
+  "sha256": {
+    "classifier.txt": "3eccaee66101c6e6cd9b7da8316320e3a858de53757b96c91895e227b0f179a7"
+  },
+  "created_at": "2026-11-29T00:07:51+00:00",
+  "data": {
+    "source": "synthetic generator (services/vision-service/generator.py), not real photos",
+    "per_class": 1200,
+    "seed": 11,
+    "test_seed": 1011
+  },
+  "decision_threshold": 0.6,
+  "metrics_test": {
+    "accuracy": 0.9983,
+    "defects_missed": 0,
+    "false_alarms": 0,
+    "test_images": 1200,
+    "median_box_iou": 0.887,
+    "confusion_matrix": {
+      "labels": [
+        "ok",
+        "scratch",
+        "spot",
+        "crack"
+      ],
+      "rows_true_cols_predicted": [
+        [
+          300,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          299,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          300,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          299
+        ]
+      ]
+    }
+  },
+  "limitations": [
+    "Trained only on synthetic plates; accuracy on real camera images is unknown.",
+    "One defect per image; overlapping defects were never seen."
+  ]
+}
