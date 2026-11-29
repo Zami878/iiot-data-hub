@@ -33,7 +33,17 @@ def _fresh_secret(key: str) -> str:
 
 
 # Internal secrets that are always generated, whether or not .env.example lists them yet.
-GENERATED_SECRETS = ("AGENT_MCP_TOKEN", "CMMS_TOKEN")
+GENERATED_SECRETS = (
+    "AGENT_MCP_TOKEN",
+    "CMMS_TOKEN",
+    "AUTH_JWT_SECRET",  # signs dashboard sessions (ADR-016)
+    "API_SERVICE_TOKEN",  # lets the MCP server read the API
+    "OPERATOR_PASSWORD",  # demo users: passwords stay in .env, only hashes go to secrets/
+    "MAINTENANCE_PASSWORD",
+    "ADMIN_PASSWORD",
+)
+USERS_FILE = SECRETS_DIR / "users.json"
+DEMO_USERS = (("operator", "operator"), ("maintenance", "maintenance"), ("admin", "admin"))
 
 
 def main() -> None:
@@ -67,6 +77,25 @@ def main() -> None:
     # so the file itself is world-readable; the 0700 directory protects it on the host.
     INFLUX_TOKEN_FILE.chmod(0o644)
     print(f"wrote {INFLUX_TOKEN_FILE.relative_to(ROOT)}")
+
+    # Demo users for the dashboard (ADR-016): Argon2 hashes only, never the passwords.
+    from argon2 import PasswordHasher
+
+    hasher = PasswordHasher()
+    users = [
+        {
+            "username": name,
+            "role": role,
+            "password_hash": hasher.hash(values[f"{name.upper()}_PASSWORD"]),
+        }
+        for name, role in DEMO_USERS
+    ]
+    USERS_FILE.write_text(json.dumps({"users": users}, indent=2))
+    USERS_FILE.chmod(0o644)  # read by the gateway container (another uid); the directory is 0700
+    print(
+        f"wrote {USERS_FILE.relative_to(ROOT)} "
+        "(users: operator, maintenance, admin; their passwords are in .env)"
+    )
     if shutil.which("docker") is None and not os.environ.get("CI"):
         print("note: docker not found on PATH")
 

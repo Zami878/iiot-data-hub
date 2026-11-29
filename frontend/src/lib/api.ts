@@ -68,6 +68,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent with every request that changes something; other websites can't add it (ADR-016). */
+export const CSRF_HEADERS = { "X-IIoT-CSRF": "1" };
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal, headers: { Accept: "application/json" } });
   if (!response.ok) {
@@ -109,7 +112,7 @@ export interface ChatReply {
 export async function askAssistant(message: string, history: ChatTurn[]): Promise<ChatReply> {
   const response = await fetch("/api/v1/agent/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...CSRF_HEADERS },
     body: JSON.stringify({ message, history }),
   });
   if (!response.ok) {
@@ -191,7 +194,7 @@ export const fetchParts = (signal?: AbortSignal) => getJson<Part[]>("/api/v1/par
 export const fetchProposals = (signal?: AbortSignal) => getJson<Proposal[]>("/api/v1/agent/proposals", signal);
 
 export async function decideProposal(id: string, decision: "approve" | "reject"): Promise<Proposal> {
-  const response = await fetch(`/api/v1/agent/proposals/${encodeURIComponent(id)}/${decision}`, { method: "POST" });
+  const response = await fetch(`/api/v1/agent/proposals/${encodeURIComponent(id)}/${decision}`, { method: "POST", headers: CSRF_HEADERS });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { detail?: string };
     throw new ApiError(response.status, body.detail ?? `Decision failed (${response.status})`);
@@ -230,7 +233,7 @@ export const imageUrl = (id: string) => `/api/v1/vision/images/${encodeURICompon
 export async function inspectUpload(file: File): Promise<InspectionRecord> {
   const response = await fetch("/api/v1/vision/inspect", {
     method: "POST",
-    headers: { "Content-Type": "image/png" },
+    headers: { "Content-Type": "image/png", ...CSRF_HEADERS },
     body: file,
   });
   if (!response.ok) {
@@ -239,3 +242,31 @@ export async function inspectUpload(file: File): Promise<InspectionRecord> {
   }
   return (await response.json()) as InspectionRecord;
 }
+
+export type Role = "operator" | "maintenance" | "admin";
+
+export interface Me {
+  username: string;
+  role: Role;
+}
+
+export const fetchMe = (signal?: AbortSignal) => getJson<Me>("/api/v1/auth/me", signal);
+
+export async function signIn(username: string, password: string): Promise<Me> {
+  const response = await fetch("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, body.detail ?? `Sign-in failed (${response.status})`);
+  }
+  return (await response.json()) as Me;
+}
+
+export async function signOut(): Promise<void> {
+  await fetch("/api/v1/auth/logout", { method: "POST", headers: CSRF_HEADERS });
+}
+
+export const canApprove = (role: Role | undefined) => role === "maintenance" || role === "admin";
