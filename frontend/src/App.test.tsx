@@ -31,6 +31,9 @@ function renderApp(fetchImpl: typeof fetch) {
 
 const okFetch: typeof fetch = async (input) => {
   const url = String(input);
+  if (url.includes("/auth/me")) {
+    return new Response(JSON.stringify({ username: "max", role: "maintenance" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
   const body = url.includes("/overview") ? overview : { device_id: "motor-2", metric: "vibration", minutes: 15, bin_s: 5, points: [] };
   return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 };
@@ -60,7 +63,7 @@ describe("App", () => {
 
   it("toggles dark mode and remembers it", async () => {
     renderApp(okFetch);
-    await userEvent.click(screen.getByRole("button", { name: /Switch to dark mode/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Switch to dark mode/ }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("iiot-theme")).toBe("dark");
   });
@@ -68,5 +71,28 @@ describe("App", () => {
   it("explains what to do when the API is down", async () => {
     renderApp(async () => new Response("down", { status: 503 }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/not reachable/);
+  });
+
+  it("asks to sign in when there is no session, then shows the dashboard", async () => {
+    let signedIn = false;
+    const posts: string[] = [];
+    renderApp(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/auth/login")) {
+        posts.push(String(init?.body));
+        signedIn = true;
+        return new Response(JSON.stringify({ username: "olga", role: "operator" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (!signedIn) return new Response(JSON.stringify({ detail: "Please sign in." }), { status: 401 });
+      if (url.includes("/auth/me")) {
+        return new Response(JSON.stringify({ username: "olga", role: "operator" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return okFetch(input, init);
+    });
+    await userEvent.type(await screen.findByLabelText("Username"), "olga");
+    await userEvent.type(screen.getByLabelText("Password"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("olga")).toBeInTheDocument();
+    expect(posts).toEqual([JSON.stringify({ username: "olga", password: "secret" })]);
   });
 });
