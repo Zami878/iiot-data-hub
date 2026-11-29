@@ -198,3 +198,44 @@ export async function decideProposal(id: string, decision: "approve" | "reject")
   }
   return (await response.json()) as Proposal;
 }
+
+export type DefectClass = "ok" | "scratch" | "spot" | "crack";
+
+export interface InspectionRecord {
+  id: string;
+  ts: string;
+  source: "camera" | "upload";
+  verdict: "pass" | "fail";
+  defect: DefectClass;
+  confidence: number;
+  bbox: [number, number, number, number] | null;
+  probabilities: Record<DefectClass, number>;
+  truth: DefectClass | null;
+}
+
+export interface VisionStats {
+  inspected: number;
+  failed: number;
+  defects: Partial<Record<DefectClass, number>>;
+  agreement_with_simulator: number | null;
+  window: string;
+  model_version: string;
+}
+
+export const fetchInspections = (signal?: AbortSignal) =>
+  getJson<InspectionRecord[]>("/api/v1/vision/inspections?limit=24", signal);
+export const fetchVisionStats = (signal?: AbortSignal) => getJson<VisionStats>("/api/v1/vision/stats", signal);
+export const imageUrl = (id: string) => `/api/v1/vision/images/${encodeURIComponent(id)}.png`;
+
+export async function inspectUpload(file: File): Promise<InspectionRecord> {
+  const response = await fetch("/api/v1/vision/inspect", {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: file,
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, body.detail ?? `Upload failed (${response.status})`);
+  }
+  return (await response.json()) as InspectionRecord;
+}
