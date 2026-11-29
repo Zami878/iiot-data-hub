@@ -43,8 +43,10 @@ def record(
     return entry
 
 
-def decision(proposal: dict[str, Any], event: str, request_id: str | None) -> dict[str, Any]:
-    """A proposal was made, approved, rejected or failed. No user identity until login (M6)."""
+def decision(
+    proposal: dict[str, Any], event: str, request_id: str | None, decided_by: str = "assistant"
+) -> dict[str, Any]:
+    """A proposal was made ("assistant"), or approved/rejected/failed by a signed-in person."""
     return {
         "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
         "event": f"proposal.{event}",
@@ -53,7 +55,7 @@ def decision(proposal: dict[str, Any], event: str, request_id: str | None) -> di
         "tool": proposal["tool"],
         "arguments": json.loads(redact(json.dumps(proposal["arguments"], default=str))),
         "result": redact(proposal["result"])[:500] if proposal.get("result") else None,
-        "decided_by": "assistant" if event == "proposed" else "dashboard user (no login yet)",
+        "decided_by": decided_by,
     }
 
 
