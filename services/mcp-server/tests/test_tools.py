@@ -43,3 +43,10 @@ async def test_model_info(tools: PlantTools) -> None:
 def test_only_ticket_tools_can_write() -> None:
     writes = {name for name, level in PERMISSIONS.items() if level == "write"}
     assert writes == {"create_ticket", "schedule_maintenance"}
+
+
+async def test_quality_summary_lists_recent_failures(tools: PlantTools) -> None:
+    summary = await tools.get_quality_summary()
+    assert summary["failed"] == 4
+    assert len(summary["recent_failures"]) == 4
+    assert summary["recent_failures"][0]["defect"] == "spot"

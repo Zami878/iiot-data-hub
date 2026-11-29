@@ -110,6 +110,11 @@ def get_cmms(request: Request) -> httpx.AsyncClient:
     return cmms
 
 
+def get_vision(request: Request) -> httpx.AsyncClient:
+    vision: httpx.AsyncClient = request.app.state.vision
+    return vision
+
+
 def get_agent(request: Request) -> httpx.AsyncClient:
     agent: httpx.AsyncClient = request.app.state.agent
     return agent
@@ -123,6 +128,8 @@ def get_store(request: Request) -> ReadingQueries:
 Store = Annotated[ReadingQueries, Depends(get_store)]
 Cmms = Annotated[httpx.AsyncClient, Depends(get_cmms)]
 Agent = Annotated[httpx.AsyncClient, Depends(get_agent)]
+Vision = Annotated[httpx.AsyncClient, Depends(get_vision)]
+MAX_UPLOAD_BYTES = 1_000_000
 DeviceId = Annotated[str, PathParam(pattern=ID_PATTERN, examples=["motor-1"])]
 
 
@@ -154,7 +161,9 @@ def create_app(settings: Settings) -> FastAPI:
         app.state.cmms = httpx.AsyncClient(
             base_url=settings.cmms_url, timeout=10, headers={"Authorization": f"Bearer {token}"}
         )
+        app.state.vision = httpx.AsyncClient(base_url=settings.vision_url, timeout=10)
         yield
+        await app.state.vision.aclose()
         await store.close()
         await app.state.agent.aclose()
         await app.state.cmms.aclose()
@@ -290,6 +299,43 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/v1/parts", tags=["maintenance"])
     async def parts(cmms: Cmms) -> JSONResponse:
         return await forward(cmms, "GET", "/parts")
+
+    @app.get("/api/v1/vision/inspections", tags=["quality"])
+    async def vision_inspections(
+        vision: Vision, limit: Annotated[int, Query(ge=1, le=50)] = 20
+    ) -> JSONResponse:
+        """Recent inspections of the Line A camera (and uploads), newest first."""
+        return await forward(vision, "GET", "/inspections", params={"limit": limit})
+
+    @app.get("/api/v1/vision/stats", tags=["quality"])
+    async def vision_stats(vision: Vision) -> JSONResponse:
+        return await forward(vision, "GET", "/stats")
+
+    @app.get("/api/v1/vision/images/{record_id}.png", tags=["quality"])
+    async def vision_image(
+        vision: Vision, record_id: Annotated[str, PathParam(pattern=r"^part-[0-9]{6,}$")]
+    ) -> Response:
+        try:
+            upstream = await vision.get(f"/inspections/{record_id}.png")
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Vision service not reachable."
+            ) from exc
+        if upstream.status_code != 200:
+            raise HTTPException(upstream.status_code, "image not available")
+        return Response(
+            upstream.content, media_type="image/png", headers={"Cache-Control": "max-age=3600"}
+        )
+
+    @app.post("/api/v1/vision/inspect", tags=["quality"])
+    async def vision_inspect(request: Request, vision: Vision) -> JSONResponse:
+        """Inspect an uploaded PNG (max 1 MB)."""
+        data = await request.body()
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "image larger than 1 MB")
+        return await forward(
+            vision, "POST", "/inspect", content=data, headers={"Content-Type": "image/png"}
+        )
 
     @app.get("/api/v1/agent/proposals", tags=["assistant"])
     async def proposals(agent: Agent) -> JSONResponse:
