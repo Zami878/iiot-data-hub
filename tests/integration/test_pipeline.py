@@ -236,6 +236,31 @@ def test_maintenance_endpoints_answer_through_the_dashboard() -> None:
     assert missing.status_code == 409
 
 
+def test_vision_camera_inspects_parts_and_uploads_work() -> None:
+    """Camera -> classifier -> API; plus a generated crack image uploaded via the dashboard."""
+    import numpy as np
+
+    from vision_service.app import to_png
+    from vision_service.generator import generate
+
+    stats = eventually(
+        lambda: (
+            get("/api/v1/vision/stats").json()
+            if get("/api/v1/vision/stats").json()["inspected"]
+            else None
+        )
+    )
+    assert stats["model_version"] == "vision-v1"
+    latest = get("/api/v1/vision/inspections?limit=1").json()[0]
+    image = get(f"/api/v1/vision/images/{latest['id']}.png")
+    assert image.headers["content-type"] == "image/png" and image.content[:4] == b"\x89PNG"
+
+    dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
+    crack = to_png(generate(np.random.default_rng(7), "crack").image)
+    result = httpx.post(f"{dashboard}/api/v1/vision/inspect", content=crack, timeout=10).json()
+    assert result["defect"] == "crack" and result["verdict"] == "fail" and result["bbox"]
+
+
 def test_fault_api_requires_the_token() -> None:
     fault = {"device_id": "motor-2", "type": "overheating", "severity": 1.0, "ramp_s": 0}
     assert httpx.post(SIMULATOR + "/faults", json=fault, timeout=5).status_code == 401
