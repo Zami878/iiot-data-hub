@@ -38,7 +38,7 @@ contracts: ## Regenerate JSON Schemas in /contracts from the code
 	uv run python -m iiot_common.contracts contracts
 
 env: ## Generate .env and secrets/ with random credentials (never overwrites)
-	python3 scripts/gen_env.py
+	uv run python scripts/gen_env.py
 
 up: env ## Build and start the whole stack, wait until every service is healthy
 	@# Regenerate broker logins first; HUP makes a running Mosquitto re-read passwords and ACLs
