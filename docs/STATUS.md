@@ -19,7 +19,8 @@ in scope, what is a stretch goal, and what is out.
 | M2c | React dashboard | done (PR #5 merged); owner design feedback pending |
 | M3 | Agent chat (MCP + Claude Opus 5.5) | done (PR #6 merged) |
 | M4 | Prescriptions, mock CMMS, tickets with human approval | done (PR #7 merged) |
-| M5 | Vision quality check | done on `feat/m5-vision`, PR open |
+| M5 | Vision quality check | done (PR #8 merged) |
+| M6 | Login and roles, threat model, runbooks, demo script | done on `feat/m6-hardening`, PR open |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -88,10 +89,17 @@ in scope, what is a stretch goal, and what is out.
   `get_quality_summary`, dashboard Quality view.
 - `make check`: Python tests pass; `make ui-check`: 23; `make test-integration`: 19.
 
-## Next: M6 (polish and hardening)
+## M6 verified (2026-11-29, owner's machine)
 
-Login and roles on the dashboard/API (approvals tied to a person), one-page threat model, demo
-script, runbook notes; then stretch goals from ADR-008 as time allows.
+- ADR-016: sign-in, roles, CSRF, login rate limit, service token; approvals name the approver.
+- Threat model (`docs/security/threat-model.md`), runbooks (`docs/runbooks/`), demo script (`docs/demo.md`).
+- Python, 25 frontend and 20 integration tests pass (incl. auth enforcement).
+
+## Remaining (stretch goals from ADR-008, in order)
+
+Grafana dashboards → broker TLS and OPC UA certificate security → Kubernetes manifests on kind →
+OpenTelemetry tracing → signed images and SBOM → load test.
+Also open: run `make eval-llm` with the owner's API key; the owner's design feedback.
 
 ## Resolved
 
