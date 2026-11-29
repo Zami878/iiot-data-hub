@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     max_tokens: int = 4096
     max_tool_rounds: int = 6
     max_chats_per_minute: int = 10
-    allowed_permissions: list[str] = Field(default_factory=lambda: ["read"])  # write tools: M4
+    allowed_permissions: list[str] = Field(default_factory=lambda: ["read"])  # run directly
+    proposal_permissions: list[str] = Field(default_factory=lambda: ["write"])  # need approval
     mcp_url: str = "http://localhost:8006/mcp"
     mcp_token: SecretStr
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")

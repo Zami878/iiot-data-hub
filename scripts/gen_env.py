@@ -33,7 +33,7 @@ def _fresh_secret(key: str) -> str:
 
 
 # Internal secrets that are always generated, whether or not .env.example lists them yet.
-GENERATED_SECRETS = ("AGENT_MCP_TOKEN",)
+GENERATED_SECRETS = ("AGENT_MCP_TOKEN", "CMMS_TOKEN")
 
 
 def main() -> None:

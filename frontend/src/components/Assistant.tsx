@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ApiError, askAssistant, type ChatTurn, type ToolCall } from "../lib/api";
+import { ApiError, askAssistant, type ChatTurn, type ProposalSummary, type ToolCall } from "../lib/api";
+import { ProposalCard } from "./ProposalCard";
 
 const SUGGESTIONS = [
   "What is the current status of Motor 3?",
@@ -13,10 +14,16 @@ const TOOL_LABEL: Record<string, string> = {
   get_motor_status: "Read status",
   get_trend: "Read trend",
   get_model_info: "Read model info",
+  get_prescription: "Read prescription",
+  check_parts: "Checked parts",
+  list_tickets: "Read tickets",
+  create_ticket: "Proposed a ticket",
+  schedule_maintenance: "Proposed a schedule",
 };
 
 interface Message extends ChatTurn {
   tools?: ToolCall[];
+  proposals?: ProposalSummary[];
   error?: boolean;
 }
 
@@ -49,7 +56,10 @@ export function Assistant() {
     setBusy(true);
     try {
       const reply = await askAssistant(question, history);
-      setMessages((m) => [...m, { role: "assistant", text: reply.answer, tools: reply.tool_calls }]);
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", text: reply.answer, tools: reply.tool_calls, proposals: reply.proposals ?? [] },
+      ]);
     } catch (err) {
       const detail = err instanceof ApiError ? err.message : "The assistant could not be reached.";
       const hint = err instanceof ApiError && err.status === 503 && detail.includes("not configured")
@@ -70,7 +80,7 @@ export function Assistant() {
     <section className="card assistant" aria-labelledby="assistant-heading">
       <div className="card-head">
         <h2 id="assistant-heading">Maintenance assistant</h2>
-        <span className="muted" style={{ fontSize: 12 }}>Reads live plant data · can't change anything</span>
+        <span className="muted" style={{ fontSize: 12 }}>Reads live data · changes need your approval</span>
       </div>
 
       <div className="chat-log" role="log" aria-live="polite" aria-busy={busy}>
@@ -95,6 +105,7 @@ export function Assistant() {
                 ))}
               </ul>
             )}
+            {m.proposals?.map((p) => <ProposalCard key={p.id} proposal={p} />)}
           </div>
         ))}
         {busy && <div className="chat-msg" data-role="assistant"><div className="chat-bubble muted">Looking at the plant data…</div></div>}

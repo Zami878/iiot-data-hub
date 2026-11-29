@@ -10,5 +10,11 @@ LISTEN_HOST = "0.0.0.0"  # noqa: S104 - inside a container; not published to the
 def main() -> None:
     settings = Settings()  # values come from the environment (MCP_*)
     configure_logging("mcp-server", settings.log_level)
-    app = create_app(settings.api_url, settings.ml_url, settings.token.get_secret_value())
+    app = create_app(
+        settings.api_url,
+        settings.ml_url,
+        settings.token.get_secret_value(),
+        settings.cmms_url,
+        settings.cmms_token.get_secret_value(),
+    )
     uvicorn.run(app, host=LISTEN_HOST, port=settings.http_port, log_config=None)
