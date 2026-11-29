@@ -45,8 +45,25 @@ def eventually(check: Any, timeout_s: float = 20.0, interval_s: float = 0.5) -> 
     pytest.fail(f"condition not met within {timeout_s}s, last result: {last!r}")
 
 
+_session: httpx.Client | None = None
+
+
+def session() -> httpx.Client:
+    """A signed-in client (ADR-016): the maintenance demo user, with the CSRF header on writes.
+    Cookies are per host, not per port, so the same client also works via the dashboard (8080)."""
+    global _session
+    if _session is None:
+        client = httpx.Client(base_url=API, timeout=10, headers={"X-IIoT-CSRF": "1"})
+        password = os.environ["MAINTENANCE_PASSWORD"]
+        client.post(
+            "/api/v1/auth/login", json={"username": "maintenance", "password": password}
+        ).raise_for_status()
+        _session = client
+    return _session
+
+
 def get(path: str) -> httpx.Response:
-    return httpx.get(API + path, timeout=5)
+    return session().get(path)
 
 
 def telemetry(device: str, load: float) -> bytes:
@@ -197,7 +214,7 @@ def test_assistant_endpoint_is_wired_through_the_dashboard() -> None:
     """Dashboard (nginx) -> gateway -> agent, without calling the model: an invalid request is
     rejected by the agent's validation (422), proving every hop answers. Costs nothing."""
     dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
-    response = httpx.post(f"{dashboard}/api/v1/agent/chat", json={"message": ""}, timeout=30)
+    response = session().post(f"{dashboard}/api/v1/agent/chat", json={"message": ""}, timeout=30)
     assert response.status_code == 422, response.text
 
 
@@ -228,11 +245,11 @@ def test_injected_fault_gets_a_prescription_with_parts() -> None:
 
 def test_maintenance_endpoints_answer_through_the_dashboard() -> None:
     dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
-    parts = httpx.get(f"{dashboard}/api/v1/parts", timeout=10).json()
+    parts = session().get(f"{dashboard}/api/v1/parts", timeout=10).json()
     assert {"BRG-6309-2RS", "CON-3P-25"} <= {p["sku"] for p in parts}
-    assert httpx.get(f"{dashboard}/api/v1/tickets", timeout=10).status_code == 200
+    assert session().get(f"{dashboard}/api/v1/tickets", timeout=10).status_code == 200
     # an unknown proposal can't be approved (and nothing is written)
-    missing = httpx.post(f"{dashboard}/api/v1/agent/proposals/P-00000000/approve", timeout=10)
+    missing = session().post(f"{dashboard}/api/v1/agent/proposals/P-00000000/approve", timeout=10)
     assert missing.status_code == 409
 
 
@@ -257,8 +274,25 @@ def test_vision_camera_inspects_parts_and_uploads_work() -> None:
 
     dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
     crack = to_png(generate(np.random.default_rng(7), "crack").image)
-    result = httpx.post(f"{dashboard}/api/v1/vision/inspect", content=crack, timeout=10).json()
+    result = session().post(f"{dashboard}/api/v1/vision/inspect", content=crack, timeout=10).json()
     assert result["defect"] == "crack" and result["verdict"] == "fail" and result["bbox"]
+
+
+def test_api_requires_sign_in_and_roles_are_enforced() -> None:
+    """ADR-016: no session -> 401; an operator may read but not approve."""
+    dashboard = f"http://127.0.0.1:{os.environ.get('DASHBOARD_HOST_PORT', '8080')}"
+    assert httpx.get(f"{dashboard}/api/v1/overview", timeout=10).status_code == 401
+    wrong = httpx.post(
+        f"{API}/api/v1/auth/login", json={"username": "operator", "password": "wrong"}, timeout=10
+    )
+    assert wrong.status_code == 401
+    with httpx.Client(base_url=API, timeout=10, headers={"X-IIoT-CSRF": "1"}) as operator:
+        operator.post(
+            "/api/v1/auth/login",
+            json={"username": "operator", "password": os.environ["OPERATOR_PASSWORD"]},
+        ).raise_for_status()
+        assert operator.get("/api/v1/overview").status_code == 200
+        assert operator.post("/api/v1/agent/proposals/P-00000000/approve").status_code == 403
 
 
 def test_fault_api_requires_the_token() -> None:
