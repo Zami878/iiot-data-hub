@@ -100,7 +100,9 @@ def test_approve_runs_the_exact_call_once_and_is_audited(tmp_path: Path) -> None
         assert c.get("/proposals").json()[0]["status"] == "pending"
         assert tools.calls == []
 
-        approved = c.post(f"/proposals/{proposal['id']}/approve").json()
+        approved = c.post(
+            f"/proposals/{proposal['id']}/approve", headers={"X-Authenticated-User": "max"}
+        ).json()
         assert approved["status"] == "approved"
         assert tools.calls == [("create_ticket", TICKET_ARGS)]
         assert c.post(f"/proposals/{proposal['id']}/approve").status_code == 409  # double click
