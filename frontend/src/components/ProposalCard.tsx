@@ -1,6 +1,8 @@
 import { useState } from "react";
 
-import { ApiError, decideProposal, type Proposal, type ProposalSummary } from "../lib/api";
+import { useQuery } from "@tanstack/react-query";
+
+import { ApiError, canApprove, decideProposal, fetchMe, type Proposal, type ProposalSummary } from "../lib/api";
 import { motorName } from "../lib/format";
 
 const TOOL_TITLE: Record<string, string> = {
@@ -25,6 +27,8 @@ function summary(p: ProposalSummary): string[] {
 
 /** A write the assistant proposed. Nothing happens until a person presses Approve (ADR-014). */
 export function ProposalCard({ proposal, onDecided }: { proposal: ProposalSummary; onDecided?: (p: Proposal) => void }) {
+  const me = useQuery({ queryKey: ["me"], queryFn: ({ signal }) => fetchMe(signal), staleTime: 60_000 });
+  const allowed = canApprove(me.data?.role);
   const [state, setState] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +63,10 @@ export function ProposalCard({ proposal, onDecided }: { proposal: ProposalSummar
         {summary(proposal).map((line) => <li key={line}>{line}</li>)}
       </ul>
       {description && <p className="proposal-desc">{description}</p>}
-      {status === "pending" && (
+      {status === "pending" && !allowed && (
+        <p className="faint" style={{ fontSize: 12 }}>Waiting for a maintenance engineer to approve.</p>
+      )}
+      {status === "pending" && allowed && (
         <div className="proposal-actions">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void decide("approve")}>Approve</button>
           <button type="button" className="btn" disabled={busy} onClick={() => void decide("reject")}>Reject</button>

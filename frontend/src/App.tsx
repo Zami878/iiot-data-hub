@@ -1,14 +1,15 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { Assistant } from "./components/Assistant";
 import { Kpis } from "./components/Kpis";
 import { Maintenance } from "./components/Maintenance";
 import { Quality } from "./components/Quality";
+import { SignIn } from "./components/SignIn";
 import { MotorDetail } from "./components/MotorDetail";
 import { MotorTable } from "./components/MotorTable";
 import { PredictionPanel } from "./components/PredictionPanel";
-import { fetchHistory, fetchOverview } from "./lib/api";
+import { ApiError, fetchHistory, fetchMe, fetchOverview, signOut } from "./lib/api";
 import { formatAge, motorStatus, sortMotors } from "./lib/format";
 import { useTheme } from "./lib/theme";
 import { useNow } from "./lib/useNow";
@@ -56,7 +57,27 @@ function useView(): View {
   return view;
 }
 
+/** Shows the sign-in page until the gateway confirms a session (ADR-016). */
 export function App() {
+  const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: ["me"], queryFn: ({ signal }) => fetchMe(signal), retry: false, staleTime: 60_000 });
+  if (me.isPending) return null;
+  if (me.isError) {
+    if (me.error instanceof ApiError && me.error.status === 401) {
+      return <SignIn onSignedIn={(user) => { queryClient.setQueryData(["me"], user); void queryClient.invalidateQueries(); }} />;
+    }
+    return <main className="signin"><p className="banner" role="alert">The API is not reachable. Is the stack running (make up)?</p></main>;
+  }
+  return (
+    <Dashboard
+      username={me.data.username}
+      role={me.data.role}
+      onSignOut={async () => { await signOut(); queryClient.clear(); void me.refetch(); }}
+    />
+  );
+}
+
+function Dashboard({ username, role, onSignOut }: { username: string; role: string; onSignOut: () => Promise<void> }) {
   const view = useView();
   const [theme, toggleTheme] = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
@@ -103,6 +124,11 @@ export function App() {
             <span className="live-dot" data-state={liveState} aria-hidden="true" />
             <span className="num">{liveText}</span>
           </span>
+          <span className="user-chip" title={`Signed in as ${username}`}>
+            <span className="num">{username}</span>
+            <span className="faint">· {role}</span>
+          </span>
+          <button type="button" className="btn" onClick={() => void onSignOut()}>Sign out</button>
           <button type="button" className="btn" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
             {theme === "dark" ? <SunIcon /> : <MoonIcon />}
             <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
