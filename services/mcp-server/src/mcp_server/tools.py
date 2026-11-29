@@ -33,6 +33,7 @@ PERMISSIONS: dict[str, Literal["read", "write"]] = {
     "get_prescription": "read",
     "check_parts": "read",
     "list_tickets": "read",
+    "get_quality_summary": "read",
     "create_ticket": "write",
     "schedule_maintenance": "write",
 }
@@ -256,3 +257,13 @@ class PlantTools:
             "status": ticket["status"],
             "scheduled_start": ticket["scheduled_start"],
         }
+
+    async def get_quality_summary(self) -> dict[str, Any]:
+        stats = await self._get(self._api, "/api/v1/vision/stats")
+        recent = await self._get(self._api, "/api/v1/vision/inspections", limit=50)
+        fails = [
+            {"part": r["id"], "defect": r["defect"], "confidence": r["confidence"], "time": r["ts"]}
+            for r in recent
+            if r["verdict"] == "fail"
+        ][:10]
+        return {"station": "Line A inspection camera", **stats, "recent_failures": fails}
