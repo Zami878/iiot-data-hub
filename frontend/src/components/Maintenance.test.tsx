@@ -17,21 +17,36 @@ const PROPOSAL = {
                description: "Re-grease, then replace.", parts: [{ sku: "BRG-6309-2RS", qty: 1 }] },
 };
 
+function withQueries(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 describe("ProposalCard", () => {
   it("shows exactly what will happen and runs only on Approve", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      calls.push(`${init?.method} ${url}`);
+      if (url.includes("/auth/me")) return json({ username: "max", role: "maintenance" });
+      calls.push(`${init?.method} ${url} csrf=${(init?.headers as Record<string, string> | undefined)?.["X-IIoT-CSRF"]}`);
       return json({ ...PROPOSAL, status: "approved", result: '{"created": "T-0001"}', question: "", created_at: 0, expires_in_s: 0 });
     });
-    render(<ProposalCard proposal={PROPOSAL} />);
+    withQueries(<ProposalCard proposal={PROPOSAL} />);
     expect(screen.getByText("Needs your approval")).toBeInTheDocument();
     expect(screen.getByText("Motor: Motor 2")).toBeInTheDocument();
     expect(screen.getByText("Parts: 1× BRG-6309-2RS")).toBeInTheDocument();
     expect(calls).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/T-0001/)).toBeInTheDocument();
-    expect(calls).toEqual(["POST /api/v1/agent/proposals/P-1a2b3c4d/approve"]);
+    expect(calls).toEqual(["POST /api/v1/agent/proposals/P-1a2b3c4d/approve csrf=1"]);
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ProposalCard for an operator", () => {
+  it("shows the proposal but no Approve button", async () => {
+    vi.stubGlobal("fetch", async () => json({ username: "olga", role: "operator" }));
+    withQueries(<ProposalCard proposal={PROPOSAL} />);
+    expect(await screen.findByText(/Waiting for a maintenance engineer/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 });
@@ -53,6 +68,7 @@ describe("Maintenance", () => {
           parts: [{ sku: "CON-3P-25", name: "Contactor 3-pole 25 A", qty: 1, in_stock: 0, available: false, lead_time_days: 10 }] });
       }
       if (url.includes("/proposals")) return json([]);
+      if (url.includes("/auth/me")) return json({ username: "max", role: "maintenance" });
       if (url.includes("/tickets")) return json([]);
       return json([{ sku: "CON-3P-25", name: "Contactor 3-pole 25 A", stock: 0, lead_time_days: 10 }]);
     });

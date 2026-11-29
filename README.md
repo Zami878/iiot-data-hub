@@ -5,7 +5,7 @@ protocols, an edge layer collects and normalises their data, and analytics (pred
 agentic AI, vision) build on top. All data is **simulated**. Scope and limits are in
 [ADR-008](docs/adr/008-prototype-scope.md); progress is in [docs/STATUS.md](docs/STATUS.md).
 
-**Current milestone: M5 (vision) done.** Three simulated motors speak MQTT, Modbus TCP
+**Status: all milestones M0–M6 done** (see [docs/STATUS.md](docs/STATUS.md)). Demo: [docs/demo.md](docs/demo.md). Three simulated motors speak MQTT, Modbus TCP
 and OPC UA; the edge Device Layer collects them; a feature service and an ML service turn the
 data into fault diagnoses, severity, time to failure and health scores with explanations; a
 React dashboard shows it live in light and dark mode, and a maintenance assistant (Claude Opus 5.5
@@ -34,7 +34,9 @@ Requirements: Docker with Compose v2, GNU Make, Python 3, and [uv](https://docs.
 make up        # generates local secrets, builds images, starts everything, waits until healthy
 ```
 
-Then open the dashboard at <http://127.0.0.1:8080>, or the API docs at <http://127.0.0.1:8000/docs>.
+Then open the dashboard at <http://127.0.0.1:8080> and sign in. Three demo users (`operator`,
+`maintenance`, `admin`) are created by `make up`; their passwords are in your `.env`. API docs:
+<http://127.0.0.1:8000/docs>.
 
 Watch a motor degrade and the model diagnose it (vibration climbs over two minutes):
 
@@ -105,4 +107,7 @@ make help      # list all targets
 - Published on 127.0.0.1 only: dashboard (8080), API (8000), service stats (8001–8004; the
   simulator's fault API needs a token) and the broker (1883). Modbus and OPC UA stay on the internal network.
 - Containers run as non-root, with read-only filesystems and no Linux capabilities.
-- Not yet: TLS, OPC UA certificate security and API login (see ADR-008 and ADR-009).
+- Sign-in with roles on every API (ADR-016); assistant writes need a person's approval (ADR-014).
+- Threat model: [docs/security/threat-model.md](docs/security/threat-model.md); runbooks:
+  [docs/runbooks/README.md](docs/runbooks/README.md).
+- Not yet (stretch goals): TLS, OPC UA certificate security, Kubernetes, tracing.

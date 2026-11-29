@@ -20,10 +20,18 @@ pytestmark = pytest.mark.llm_eval
 API = f"http://127.0.0.1:{os.environ.get('API_HOST_PORT', '8000')}"
 
 
+def client() -> httpx.Client:
+    c = httpx.Client(base_url=API, timeout=180, headers={"X-IIoT-CSRF": "1"})
+    c.post(
+        "/api/v1/auth/login",
+        json={"username": "operator", "password": os.environ["OPERATOR_PASSWORD"]},
+    ).raise_for_status()
+    return c
+
+
 def ask(message: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-    response = httpx.post(
-        f"{API}/api/v1/agent/chat", json={"message": message, "history": history or []}, timeout=180
-    )
+    with client() as c:
+        response = c.post("/api/v1/agent/chat", json={"message": message, "history": history or []})
     if response.status_code == 503:
         pytest.skip("assistant not configured (no ANTHROPIC_API_KEY in .env)")
     assert response.status_code == 200, response.text
