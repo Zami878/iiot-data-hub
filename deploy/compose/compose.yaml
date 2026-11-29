@@ -226,6 +226,8 @@ services:
       dockerfile: deploy/docker/python-service.Dockerfile
       args: { SERVICE: api-gateway }
     command: ["api-gateway"]
+    secrets:
+      - users
     depends_on:
       influx-init:
         condition: service_completed_successfully
@@ -238,6 +240,9 @@ services:
       API_AGENT_URL: http://agent:8005
       API_CMMS_URL: http://cmms:8007
       API_VISION_URL: http://vision-service:8008
+      API_USERS_PATH: /run/secrets/users
+      API_JWT_SECRET: ${AUTH_JWT_SECRET:?run make env}
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?run make env}
       API_CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
       API_INFLUX_URL: http://influxdb:8181
       API_INFLUX_TOKEN: ${INFLUX_TOKEN:?run make env}
@@ -339,6 +344,7 @@ services:
       MCP_ML_URL: http://ml-service:8004
       MCP_TOKEN: ${AGENT_MCP_TOKEN:?run make env}
       MCP_CMMS_URL: http://cmms:8007
+      MCP_API_TOKEN: ${API_SERVICE_TOKEN:?run make env}
       MCP_CMMS_TOKEN: ${CMMS_TOKEN:?run make env}
       MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck:
@@ -378,6 +384,8 @@ services:
 secrets:
   influx-admin-token:
     file: ../../secrets/influx-admin-token.json
+  users:
+    file: ../../secrets/users.json
 
 volumes:
   agent-audit:
