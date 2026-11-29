@@ -18,7 +18,8 @@ in scope, what is a stretch goal, and what is out.
 | M2b | Training pipeline + ML service (anomaly, fault, severity, RUL, health) | done (PR #4 merged) |
 | M2c | React dashboard | done (PR #5 merged); owner design feedback pending |
 | M3 | Agent chat (MCP + Claude Opus 5.5) | done (PR #6 merged) |
-| M4 | Prescriptions, mock CMMS, tickets with human approval | done on `feat/m4-prescriptions`, PR open |
+| M4 | Prescriptions, mock CMMS, tickets with human approval | done (PR #7 merged) |
+| M5 | Vision quality check | done on `feat/m5-vision`, PR open |
 | M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
@@ -78,10 +79,19 @@ in scope, what is a stretch goal, and what is out.
 - NOT yet run against the real model: a chat that proposes a ticket and its approval (needs the
   owner's API key; covered by unit tests with a scripted model).
 
-## Next: M5 (vision quality check)
+## M5 verified (2026-11-29, owner's machine)
 
-Decide D10 first: dataset (synthetic images from our own generator vs MVTec AD, which is
-non-commercial) and model (anomaly-based vs a small classifier).
+- ADR-015: synthetic images + features + LightGBM (no licensed dataset, no PyTorch).
+- Model vision-v1 on 1,200 unseen images: 99.8 % accuracy, 0 missed defects, 0 false alarms,
+  median box IoU 0.89 (was 0.09 before keeping only the largest anomaly region).
+- vision-service in Compose (simulated camera every 3 s), gateway endpoints, assistant tool
+  `get_quality_summary`, dashboard Quality view.
+- `make check`: Python tests pass; `make ui-check`: 23; `make test-integration`: 19.
+
+## Next: M6 (polish and hardening)
+
+Login and roles on the dashboard/API (approvals tied to a person), one-page threat model, demo
+script, runbook notes; then stretch goals from ADR-008 as time allows.
 
 ## Resolved
 
@@ -97,5 +107,3 @@ non-commercial) and model (anomaly-based vs a small classifier).
   Device Layer restart.
 
 ## Open questions (later milestones)
-
-- Vision dataset license (MVTec AD is non-commercial). Decide before M5 (D10).
