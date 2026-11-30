@@ -73,6 +73,7 @@ make check     # Python: lint + type check + unit and contract tests
 make ui-check  # dashboard: lint + type check + tests + build
 make ui-dev    # dashboard with hot reload on http://127.0.0.1:5173 (needs make up)
 make train     # retrain the motor models from simulated run-to-failure episodes
+make benchmark-cmapss  # score the RUL method on NASA's C-MAPSS turbofan data (ADR-017)
 uv run vision-train  # retrain the vision model from synthetic images
 uv run pre-commit install   # run the fast checks before every commit
 make help      # list all targets
@@ -91,7 +92,7 @@ make help      # list all targets
 | `services/vision-service` | Simulated inspection camera, synthetic images, defect classifier (ADR-015) |
 | `services/cmms` | Mock CMMS: spare parts, tickets, schedules, prescription rules (ADR-014) |
 | `frontend/` | React dashboard and assistant (ADR-012) |
-| `ml/` | Training pipeline and versioned models with model cards |
+| `ml/` | Training pipeline, versioned models with model cards, [NASA C-MAPSS benchmark](ml/benchmarks/cmapss/README.md) |
 | `contracts/` | JSON Schemas generated from the code (`make contracts`) |
 | `deploy/` | Dockerfile, Compose stack, Mosquitto config, device registry, CMMS rules and parts |
 | `tests/contract` | Simulator ↔ Device Layer agreement for every protocol |
