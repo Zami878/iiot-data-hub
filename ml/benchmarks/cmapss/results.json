@@ -1,0 +1,247 @@
+[
+  {
+    "subset": "FD001",
+    "train_engines": 100,
+    "test_engines": 100,
+    "regimes": 1,
+    "sensors_used": [
+      "s2",
+      "s3",
+      "s4",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s17",
+      "s20",
+      "s21"
+    ],
+    "trees": [
+      138,
+      232,
+      161
+    ],
+    "lightgbm": {
+      "rmse": 11.34,
+      "nasa_score": 194.9,
+      "rmse_uncapped_truth": 12.67,
+      "mae": 8.36
+    },
+    "baseline_linear": {
+      "rmse": 16.86,
+      "nasa_score": 469.1,
+      "rmse_uncapped_truth": 18.16,
+      "mae": 13.2
+    },
+    "baseline_mean": {
+      "rmse": 41.94,
+      "nasa_score": 33354.5,
+      "rmse_uncapped_truth": 43.07,
+      "mae": 34.83
+    },
+    "top_features": [
+      "s4_last5",
+      "s11_last5",
+      "s15_last5",
+      "age_cycles",
+      "s11_slope30"
+    ],
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "rmse_min": 11.26,
+    "rmse_max": 11.4
+  },
+  {
+    "subset": "FD002",
+    "train_engines": 260,
+    "test_engines": 259,
+    "regimes": 6,
+    "sensors_used": [
+      "s2",
+      "s3",
+      "s4",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s16",
+      "s17",
+      "s20",
+      "s21"
+    ],
+    "trees": [
+      917,
+      224,
+      214
+    ],
+    "lightgbm": {
+      "rmse": 12.89,
+      "nasa_score": 752.1,
+      "rmse_uncapped_truth": 25.62,
+      "mae": 9.28
+    },
+    "baseline_linear": {
+      "rmse": 16.59,
+      "nasa_score": 1139.0,
+      "rmse_uncapped_truth": 29.01,
+      "mae": 13.28
+    },
+    "baseline_mean": {
+      "rmse": 44.93,
+      "nasa_score": 115589.9,
+      "rmse_uncapped_truth": 54.08,
+      "mae": 38.14
+    },
+    "top_features": [
+      "s11_last5",
+      "s4_last5",
+      "age_cycles",
+      "s15_last5",
+      "s11_slope30"
+    ],
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "rmse_min": 12.79,
+    "rmse_max": 13.0
+  },
+  {
+    "subset": "FD003",
+    "train_engines": 100,
+    "test_engines": 100,
+    "regimes": 1,
+    "sensors_used": [
+      "s2",
+      "s3",
+      "s4",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s17",
+      "s20",
+      "s21"
+    ],
+    "trees": [
+      203,
+      404,
+      224
+    ],
+    "lightgbm": {
+      "rmse": 11.97,
+      "nasa_score": 255.5,
+      "rmse_uncapped_truth": 13.66,
+      "mae": 8.4
+    },
+    "baseline_linear": {
+      "rmse": 17.48,
+      "nasa_score": 673.6,
+      "rmse_uncapped_truth": 19.07,
+      "mae": 14.14
+    },
+    "baseline_mean": {
+      "rmse": 43.7,
+      "nasa_score": 57686.9,
+      "rmse_uncapped_truth": 45.07,
+      "mae": 36.44
+    },
+    "top_features": [
+      "s11_last5",
+      "s17_last5",
+      "s3_last5",
+      "s9_last5",
+      "age_cycles"
+    ],
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "rmse_min": 11.61,
+    "rmse_max": 12.39
+  },
+  {
+    "subset": "FD004",
+    "train_engines": 249,
+    "test_engines": 248,
+    "regimes": 6,
+    "sensors_used": [
+      "s2",
+      "s3",
+      "s4",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s16",
+      "s17",
+      "s20",
+      "s21"
+    ],
+    "trees": [
+      210,
+      158,
+      152
+    ],
+    "lightgbm": {
+      "rmse": 14.08,
+      "nasa_score": 912.9,
+      "rmse_uncapped_truth": 26.31,
+      "mae": 9.76
+    },
+    "baseline_linear": {
+      "rmse": 20.26,
+      "nasa_score": 2082.7,
+      "rmse_uncapped_truth": 31.85,
+      "mae": 15.94
+    },
+    "baseline_mean": {
+      "rmse": 45.57,
+      "nasa_score": 164680.7,
+      "rmse_uncapped_truth": 54.9,
+      "mae": 38.06
+    },
+    "top_features": [
+      "s11_last5",
+      "s17_last5",
+      "s3_last5",
+      "s8_last5",
+      "age_cycles"
+    ],
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "rmse_min": 13.96,
+    "rmse_max": 14.17
+  }
+]

@@ -77,6 +77,9 @@ repair: ## Clear the fault on a motor, e.g. make repair MOTOR=motor-3
 train: ## Retrain the models from simulated episodes, e.g. make train VERSION=v2
 	uv run ml-train --episodes 400 --seed 7 --version $(or $(VERSION),v1)
 
+benchmark-cmapss: ## RUL benchmark on NASA C-MAPSS turbofan data (downloads 12 MB once)
+	uv run ml-cmapss
+
 eval-llm: ## LLM evals against the running stack (COSTS MONEY: calls Claude, ~6 questions)
 	uv run --env-file .env pytest -m llm_eval tests/llm_evals -v
 
