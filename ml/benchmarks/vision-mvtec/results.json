@@ -1,0 +1,58 @@
+[
+  {
+    "dataset": "mvtec",
+    "category": "screw",
+    "train_good": 288,
+    "threshold_good": 32,
+    "test_good": 41,
+    "test_defective": 119,
+    "image_auroc": 0.9131,
+    "pixel_auroc": 0.9859,
+    "defects_caught": 0.7059,
+    "false_alarms": 0.0976,
+    "fit_seconds": 202.2,
+    "ms_per_image_cpu": 131.4
+  },
+  {
+    "dataset": "mvtec",
+    "category": "metal_nut",
+    "train_good": 198,
+    "threshold_good": 22,
+    "test_good": 22,
+    "test_defective": 93,
+    "image_auroc": 0.9966,
+    "pixel_auroc": 0.9804,
+    "defects_caught": 0.957,
+    "false_alarms": 0.0455,
+    "fit_seconds": 123.0,
+    "ms_per_image_cpu": 160.1
+  },
+  {
+    "dataset": "mvtec",
+    "category": "cable",
+    "train_good": 202,
+    "threshold_good": 22,
+    "test_good": 58,
+    "test_defective": 92,
+    "image_auroc": 0.9921,
+    "pixel_auroc": 0.9755,
+    "defects_caught": 0.9783,
+    "false_alarms": 0.1207,
+    "fit_seconds": 133.1,
+    "ms_per_image_cpu": 145.8
+  },
+  {
+    "dataset": "mvtec",
+    "category": "transistor",
+    "train_good": 192,
+    "threshold_good": 21,
+    "test_good": 60,
+    "test_defective": 40,
+    "image_auroc": 0.9992,
+    "pixel_auroc": 0.9465,
+    "defects_caught": 0.975,
+    "false_alarms": 0.0,
+    "fit_seconds": 111.8,
+    "ms_per_image_cpu": 142.2
+  }
+]
