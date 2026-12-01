@@ -12,6 +12,7 @@ dependencies = [
 [project.scripts]
 ml-train = "ml_training.train:main"
 ml-cmapss = "ml_training.cmapss:main"
+ml-patchcore = "ml_training.patchcore:main"
 
 [tool.uv.sources]
 iiot-common = { workspace = true }
