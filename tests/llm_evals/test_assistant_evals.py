@@ -21,6 +21,8 @@ API = f"http://127.0.0.1:{os.environ.get('API_HOST_PORT', '8000')}"
 
 
 def client() -> httpx.Client:
+    """A signed-in operator session. The login request opens the client, so callers use it
+    directly (not in a `with` block, which would try to open it a second time) and close it."""
     c = httpx.Client(base_url=API, timeout=180, headers={"X-IIoT-CSRF": "1"})
     c.post(
         "/api/v1/auth/login",
@@ -30,8 +32,11 @@ def client() -> httpx.Client:
 
 
 def ask(message: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-    with client() as c:
+    c = client()
+    try:
         response = c.post("/api/v1/agent/chat", json={"message": message, "history": history or []})
+    finally:
+        c.close()
     if response.status_code == 503:
         pytest.skip("assistant not configured (no ANTHROPIC_API_KEY in .env)")
     assert response.status_code == 200, response.text
@@ -44,9 +49,12 @@ def tools_used(reply: dict[str, Any]) -> list[str]:
 
 
 def overview() -> dict[str, dict[str, Any]]:
-    return {
-        m["device_id"]: m for m in httpx.get(f"{API}/api/v1/overview", timeout=10).json()["motors"]
-    }
+    c = client()
+    try:
+        motors = c.get("/api/v1/overview").raise_for_status().json()["motors"]
+    finally:
+        c.close()
+    return {m["device_id"]: m for m in motors}
 
 
 def test_status_question_uses_live_data() -> None:
