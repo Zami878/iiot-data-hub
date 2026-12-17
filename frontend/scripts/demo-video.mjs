@@ -8,7 +8,7 @@
 // injected into the simulator and everything after it is the real pipeline reacting.
 /* global document, window, addEventListener, setTimeout */ // the overlay code runs in the browser
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { chromium } from "@playwright/test";
 
@@ -186,6 +186,11 @@ await card(`<h2>Now let's break something</h2>
   <p><code>make fault MOTOR=motor-2 FAULT=bearing_wear</code></p>
   <p style="color:#94a3b8;font-size:24px">The simulator only changes the physics. Detection, diagnosis and advice are all done by the real pipeline.</p>`, 6000);
 make("fault", "MOTOR=motor-2", "FAULT=bearing_wear", "RAMP=180");
+// If anything below fails, don't leave the plant broken: repair motor 2 on the way out.
+let repaired = false;
+process.on("exit", () => {
+  if (!repaired) make("repair", "MOTOR=motor-2");
+});
 await card(null);
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
 
@@ -200,9 +205,12 @@ if (await failed.count()) {
   await caption("Failed parts show <b>where</b> the defect is: a scratch, a spot or a crack.", 5000);
 }
 await caption(null);
-await card(`<img src="data:image/png;base64,${readFileSync(`${repo}docs/design/screenshots/vision-visa-pcb-heatmaps.png`).toString("base64")}">
+const heatmaps = `${repo}docs/design/screenshots/vision-visa-pcb-heatmaps.png`;
+if (existsSync(heatmaps)) {
+  await card(`<img src="data:image/png;base64,${readFileSync(heatmaps).toString("base64")}">
   <p style="text-align:center;font-size:24px">Benchmarked on <b>real photos</b>: PatchCore on VisA circuit boards, mean image AUROC <b>0.969</b>; MVTec AD up to 0.999.</p>`, 7000);
-await card(null);
+  await card(null);
+}
 
 // 6. Back to the motors: the model has noticed
 await click(page.getByRole("link", { name: "Overview" }), 800);
@@ -262,6 +270,7 @@ await caption("The ticket is now in the CMMS, with its parts reserved.", 5000);
 // 10. Repair
 await caption("The technician replaces the bearing…", 1500);
 make("repair", "MOTOR=motor-2");
+repaired = true;
 await click(page.getByRole("link", { name: "Overview" }), 600);
 await click(page.getByRole("button", { name: /Motor 2/ }).first(), 600);
 const motor2Row = page.locator("tr", { has: page.getByRole("button", { name: /Motor 2/ }) });
