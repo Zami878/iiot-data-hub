@@ -153,6 +153,7 @@ def create_app(
             log.warning(
                 "model call failed", extra={"status": exc.status_code, "request_id": request_id}
             )
+            budget.release()
             finish(f"model_error_{exc.status_code}")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
@@ -162,6 +163,7 @@ def create_app(
                 "model call failed",
                 extra={"status": exc.status_code, "error": str(exc), "request_id": request_id},
             )
+            budget.release()
             finish(f"model_error_{exc.status_code or 'unreachable'}")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
@@ -171,6 +173,7 @@ def create_app(
                 "model unreachable",
                 extra={"error": repr(exc), "cause": repr(exc.__cause__), "request_id": request_id},
             )
+            budget.release()
             finish("model_unreachable")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model could not be reached."

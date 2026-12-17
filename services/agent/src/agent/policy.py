@@ -9,6 +9,7 @@ The model proposes; these rules decide:
 
 import json
 import logging
+import os
 import re
 import time
 from collections import deque
@@ -73,7 +74,10 @@ class DailyBudget:
     """At most `limit` chats per UTC day, across all users.
 
     Each chat calls a paid model, so a site open to reviewers needs a hard ceiling on the bill.
-    The count is saved to `path` (if given) so restarting the container doesn't reset it.
+    A slot is taken before the model is called (so parallel chats can't overshoot) and given back
+    with `release()` if the call fails, because a failed call isn't billed. The count is saved to
+    `path` (if given) so restarting the container doesn't reset it. File problems never stop the
+    assistant: the count then lives in memory only, and the problem is logged.
     """
 
     def __init__(
@@ -81,17 +85,30 @@ class DailyBudget:
     ) -> None:
         self._limit, self._path, self._today = limit, path, today
         self._day, self._count = today(), 0
-        if path is not None and path.exists():
+        if path is not None:
             try:
                 saved = json.loads(path.read_text())
                 if saved.get("day") == self._day:
                     self._count = int(saved["count"])
-            except ValueError, KeyError, TypeError:
+            except FileNotFoundError:
+                pass  # first run
+            except OSError, ValueError, KeyError, TypeError, AttributeError:
                 log.warning("unreadable budget file; starting today's count at zero")
 
     def _roll_over(self) -> None:
         if (day := self._today()) != self._day:
             self._day, self._count = day, 0
+
+    def _save(self) -> None:
+        if self._path is None:
+            return
+        try:
+            # Write a temporary file, then rename it: a crash mid-write can't leave a torn file.
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"day": self._day, "count": self._count}))
+            os.replace(tmp, self._path)
+        except OSError as exc:
+            log.warning("could not save the budget file", extra={"error": repr(exc)})
 
     def remaining(self) -> int:
         self._roll_over()
@@ -102,6 +119,12 @@ class DailyBudget:
         if self._count >= self._limit:
             return False
         self._count += 1
-        if self._path is not None:
-            self._path.write_text(json.dumps({"day": self._day, "count": self._count}))
+        self._save()
         return True
+
+    def release(self) -> None:
+        """Give back a slot whose model call failed (nothing was billed)."""
+        self._roll_over()
+        if self._count > 0:
+            self._count -= 1
+            self._save()

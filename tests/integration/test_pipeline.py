@@ -322,22 +322,29 @@ def test_a_published_value_round_trips_to_the_api() -> None:
     assert eventually(load_value) == 42.5
 
 
-def test_a_reading_from_a_clock_in_the_future_does_not_freeze_latest() -> None:
-    """A device whose clock is an hour ahead must not hide the real, current values."""
+def test_a_device_whose_clock_runs_an_hour_fast_stays_visible() -> None:
+    """Its readings get their arrival time at the edge, so it isn't hidden as 'future' data."""
     device = f"itest-{uuid.uuid4().hex[:8]}"
-    sim_password = os.environ["SIM_MQTT_PASSWORD"]
-    topic = f"devices/{device}/telemetry"
     future = datetime.now(UTC) + timedelta(hours=1)
-    asyncio.run(publish("simulator", sim_password, topic, telemetry(device, 99.0, ts=future)))
-    asyncio.run(publish("simulator", sim_password, topic, telemetry(device, 42.5)))
+    payload = telemetry(device, 77.0, ts=future)
+    asyncio.run(
+        publish(
+            "simulator", os.environ["SIM_MQTT_PASSWORD"], f"devices/{device}/telemetry", payload
+        )
+    )
 
-    def load_value() -> float | None:
+    def latest() -> tuple[float, datetime] | None:
         response = get(f"/api/v1/motors/{device}/latest")
         if response.status_code != 200:
             return None
-        return float(next(v["value"] for v in response.json()["values"] if v["metric"] == "load"))
+        load = next(v for v in response.json()["values"] if v["metric"] == "load")
+        return float(load["value"]), datetime.fromisoformat(load["ts"])
 
-    assert eventually(load_value) == 42.5
+    result = eventually(latest)
+    assert result is not None
+    value, ts = result
+    assert value == 77.0
+    assert ts < datetime.now(UTC) + timedelta(minutes=1)  # restamped, not an hour ahead
 
 
 def test_wrong_password_is_refused() -> None:

@@ -4,10 +4,12 @@ Event-time driven: a device's window closes when *its own readings* have advance
 the last emitted window, not when this process's clock says so. The same input therefore always
 produces the same features, which keeps tests deterministic and replays correct.
 
-Clock jumps: if a device's readings suddenly come from more than one window *before* its newest
-reading, its clock was reset (a reboot that set the hardware clock to local time, an NTP
-correction). Waiting for event time to catch up could take hours, so the device starts over as
-if it were new: one window of warm-up instead of hours without features.
+Clock jumps: a batch whose newest reading is more than one window *before* the device's newest
+is "behind". One such batch is late data (a redelivered message, a delayed flush): it is dropped
+and counted, and the live window is kept. CLOCK_JUMP_BATCHES of them in a row mean the device's
+clock really went back (a reboot that set the hardware clock to local time, an NTP correction).
+Waiting for event time to catch up could take hours, so the device then starts over as if it
+were new: one window of warm-up instead of hours without features.
 """
 
 import logging
@@ -17,6 +19,7 @@ from iiot_common.features import SlidingWindow
 from iiot_common.messages import FeatureVector, ReadingBatch
 
 log = logging.getLogger("feature_service.engine")
+CLOCK_JUMP_BATCHES = 3  # consecutive batches behind before we call it a clock jump
 
 
 class FeatureEngine:
@@ -24,9 +27,11 @@ class FeatureEngine:
         self.window, self.hop, self.min_samples = window, hop, min_samples
         self._windows: dict[str, SlidingWindow] = {}
         self._last_emit: dict[str, datetime] = {}
+        self._behind: dict[str, int] = {}  # consecutive "behind" batches per device
         self.clock_resets = 0
+        self.dropped_late = 0
 
-    def _clock_went_back(self, batch: ReadingBatch) -> bool:
+    def _is_behind(self, batch: ReadingBatch) -> bool:
         window = self._windows.get(batch.device_id)
         if window is None or window.latest is None or not batch.readings:
             return False
@@ -35,14 +40,21 @@ class FeatureEngine:
 
     def add(self, batch: ReadingBatch) -> FeatureVector | None:
         """Add one batch; return a feature vector if this device's next window is due."""
-        if self._clock_went_back(batch):
+        device = batch.device_id
+        if not self._is_behind(batch):
+            self._behind[device] = 0
+        elif (behind := self._behind.get(device, 0) + 1) < CLOCK_JUMP_BATCHES:
+            self._behind[device] = behind
+            self.dropped_late += 1
+            return None  # late data: keep the live window untouched
+        else:
             log.warning(
-                "device clock went back; restarting its window",
-                extra={"device_id": batch.device_id},
+                "device clock went back; restarting its window", extra={"device_id": device}
             )
             self.clock_resets += 1
-            del self._windows[batch.device_id]
-            self._last_emit.pop(batch.device_id, None)
+            self._behind[device] = 0
+            del self._windows[device]
+            self._last_emit.pop(device, None)
         window = self._windows.setdefault(batch.device_id, SlidingWindow(self.window))
         window.add(batch.readings)
         end = window.latest
