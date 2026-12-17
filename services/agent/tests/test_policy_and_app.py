@@ -10,7 +10,14 @@ from fastapi.testclient import TestClient
 from agent.app import create_app
 from agent.config import Settings
 from agent.loop import ToolSpec
-from agent.policy import MAX_TOOL_RESULT_CHARS, RateLimiter, allowed_tools, redact, untrusted
+from agent.policy import (
+    MAX_TOOL_RESULT_CHARS,
+    DailyBudget,
+    RateLimiter,
+    allowed_tools,
+    redact,
+    untrusted,
+)
 
 
 def test_redaction_of_secrets_and_emails() -> None:
@@ -43,6 +50,31 @@ def test_rate_limiter_uses_a_sliding_minute() -> None:
     assert not limiter.allow()
     now[0] = 61.0
     assert limiter.allow()
+
+
+def test_daily_budget_resets_at_midnight_utc() -> None:
+    day = ["2026-12-17"]
+    budget = DailyBudget(2, today=lambda: day[0])
+    assert budget.allow() and budget.allow()
+    assert not budget.allow()
+    assert budget.remaining() == 0
+    day[0] = "2026-12-18"
+    assert budget.allow()
+    assert budget.remaining() == 1
+
+
+def test_daily_budget_survives_a_restart(tmp_path: Path) -> None:
+    path = tmp_path / "budget.json"
+    first = DailyBudget(2, path, today=lambda: "2026-12-17")
+    assert first.allow() and first.allow()
+    restarted = DailyBudget(2, path, today=lambda: "2026-12-17")
+    assert not restarted.allow()
+
+
+def test_unreadable_budget_file_starts_from_zero(tmp_path: Path) -> None:
+    path = tmp_path / "budget.json"
+    path.write_text("not json")
+    assert DailyBudget(1, path, today=lambda: "2026-12-17").allow()
 
 
 class OneAnswerLLM:
@@ -105,6 +137,17 @@ def test_rate_limit(client: TestClient) -> None:
     assert client.post("/chat", json={"message": "a"}).status_code == 200
     assert client.post("/chat", json={"message": "b"}).status_code == 200
     assert client.post("/chat", json={"message": "c"}).status_code == 429
+
+
+def test_daily_cap(tmp_path: Path) -> None:
+    app = create_app(settings(tmp_path, max_chats_per_day=1), llm=OneAnswerLLM(), tools=NoTools())
+    with TestClient(app) as c:
+        assert c.post("/chat", json={"message": "a"}).status_code == 200
+        response = c.post("/chat", json={"message": "b"})
+        assert response.status_code == 429
+        assert "today" in response.json()["detail"]
+        audit_lines = (tmp_path / "audit.jsonl").read_text().splitlines()
+        assert json.loads(audit_lines[-1])["outcome"] == "daily_cap"
 
 
 def test_without_api_key_the_assistant_says_it_is_not_configured(
