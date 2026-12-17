@@ -21,7 +21,6 @@ dev = [
 vision = [
     "torch>=2.14",        # (BSD-3-Clause) CPU-only wheels, see [tool.uv.sources]
     "torchvision>=0.29",  # (BSD-3-Clause) pretrained ImageNet backbones
-    "onnx>=1.19",         # (Apache-2.0) export the backbone for serving without PyTorch
 ]
 
 [tool.uv]
