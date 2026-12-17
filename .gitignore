@@ -32,3 +32,6 @@ node_modules/
 
 # Generated credentials (make env)
 secrets/
+
+# Downloaded public datasets (fetched by make targets, hash-checked)
+/data/

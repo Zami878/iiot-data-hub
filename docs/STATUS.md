@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## What this is
 
@@ -20,8 +20,8 @@ in scope, what is a stretch goal, and what is out.
 | M3 | Agent chat (MCP + Claude Opus 5.5) | done (PR #6 merged) |
 | M4 | Prescriptions, mock CMMS, tickets with human approval | done (PR #7 merged) |
 | M5 | Vision quality check | done (PR #8 merged) |
-| M6 | Login and roles, threat model, runbooks, demo script | done on `feat/m6-hardening`, PR open |
-| M3–M6 | Agent chat, prescriptions/tickets, vision, polish | planned (ADR-008) |
+| M6 | Login and roles, threat model, runbooks, demo script | done (PR #9 merged) |
+| B1 | NASA C-MAPSS RUL benchmark | done on `feat/cmapss-benchmark` |
 
 ## What works (verified 2026-11-29 on the owner's machine)
 
@@ -94,6 +94,13 @@ in scope, what is a stretch goal, and what is out.
 - ADR-016: sign-in, roles, CSRF, login rate limit, service token; approvals name the approver.
 - Threat model (`docs/security/threat-model.md`), runbooks (`docs/runbooks/`), demo script (`docs/demo.md`).
 - Python, 25 frontend and 20 integration tests pass (incl. auth enforcement).
+
+## B1 verified (2026-11-30, owner's machine)
+
+- ADR-017: the motor RUL recipe (window features + LightGBM) scored on NASA C-MAPSS, official
+  test engines, mean of 3 seeds: RMSE 11.34 / 12.89 / 11.97 / 14.08 on FD001–FD004
+  (`ml/benchmarks/cmapss/README.md`, with published results and caveats).
+- `make check`: 217 Python tests pass (7 new for the benchmark).
 
 ## Remaining (stretch goals from ADR-008, in order)
 
