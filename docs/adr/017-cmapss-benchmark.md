@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-11-30
-Decision owner: project owner (asked for it after the mentor mentioned the NASA dataset)
+Decision owner: project owner (asked for it after a reviewer mentioned the NASA dataset)
 Guide refs: section 5.6 (simulation realism: "calibrate against NASA C-MAPSS for RUL"), D8
 
 ## Context
@@ -74,7 +74,7 @@ differ by at most 0.8 RMSE.
 ## When to revisit
 
 - When real motor run-to-failure data becomes available: benchmark on that instead.
-- If the mentor wants a sequence model, add it here first, where it can be compared fairly.
+- If reviewers want a sequence model, add it here first, where it can be compared fairly.
 
 ## Consequences
 

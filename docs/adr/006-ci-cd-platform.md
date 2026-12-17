@@ -2,13 +2,13 @@
 
 Status: accepted (depth reduced by ADR-008: signing, SBOM and CD are stretch goals)
 Date: 2026-11-29
-Decision owner: project owner (delegated the final call to Claude; to be reviewed with mentor)
+Decision owner: project owner (delegated the final call to Claude; to be reviewed)
 
 ## Context
 
 CI must run on every PR: lint, type checks, tests, image builds, vulnerability scans, secret
 scans, an SBOM and signed images. Where the repo will finally live (a personal GitHub account
-or an Incedo organisation) is still open. The project owner already uses GitHub (`gh` is installed).
+or a team organisation) is still open. The project owner already uses GitHub (`gh` is installed).
 
 Concepts:
 - An **SBOM** (software bill of materials) lists every component inside an image, so you can
@@ -34,7 +34,7 @@ pushed to GHCR) and verification before deploy at M8.
 **Signing mode, decided when signing is added:** keyless signing writes repository and workflow
 identity to Sigstore's **public** transparency log. For a private company repo that may leak
 internal names. If the repo is private, sign with a cosign key held in GitHub secrets instead,
-or check with the mentor that public log entries are acceptable.
+or check with reviewers that public log entries are acceptable.
 
 ## Why this (and not the alternatives)
 

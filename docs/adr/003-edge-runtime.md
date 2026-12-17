@@ -42,14 +42,14 @@ as EdgeX device services or Greengrass components.
 
 ## Open question (could overturn this cheaply now)
 
-Does "edge platform" in the brief mean a specific product Incedo uses (EdgeX, Azure IoT Edge,
-Greengrass)? It needs confirming with the mentor before M2. If yes, write a new ADR before M2.
+Does "edge platform" in the brief mean a specific product the team uses (EdgeX, Azure IoT Edge,
+Greengrass)? It needs confirming with reviewers before M2. If yes, write a new ADR before M2.
 M0 and M1 code is unaffected either way, because the canonical schema and everything
 downstream stay the same.
 
 ## When to revisit
 
-- Mentor or customer names a platform; many sites need remote deployment and fleet management;
+- A reviewer or customer names a platform; many sites need remote deployment and fleet management;
   a customer requires Azure or AWS. Cost: about 1–3 weeks per protocol to repackage adapters.
   Contracts and downstream services are unchanged.
 

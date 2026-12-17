@@ -2,13 +2,13 @@
 
 Status: accepted
 Date: 2026-11-29
-Decision owner: project owner ("a full prototype, pre-intern type of project")
+Decision owner: project owner ("a full prototype")
 
 ## Context
 
 The project guide (`CLAUDE.md`, section 3) sets a production-grade definition of done:
 Kubernetes, CD to staging, signed images, mTLS everywhere, SLOs, load tests, backup drills.
-The project owner has clarified that this is a **pre-intern prototype** built solo, with details
+The project owner has clarified that this is a **prototype** built solo, with details
 of the eventual assignment unknown. The goal is still to cover the whole problem statement end to end,
 with clean engineering, at a depth one person can finish.
 
