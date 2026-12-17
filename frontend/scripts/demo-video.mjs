@@ -218,7 +218,7 @@ await waitCut(motor2Status.and(page.locator('[data-status="critical"]')).waitFor
 await sleep(1200);
 await caption("…health falls and the status turns to <b>Act now</b>.", 5000);
 await scrollTo(page.getByText("Why the model thinks so"));
-await caption("It also explains <b>why</b>: the vibration features that pushed the score.", 5500);
+await caption("It also explains <b>why</b>: the measurements that pushed the score the most.", 5500);
 await scrollTo(page.locator("#detail-heading"));
 await caption("Vibration has climbed into the warning zones.", 4000);
 
