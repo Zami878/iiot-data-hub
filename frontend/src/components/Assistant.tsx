@@ -63,7 +63,7 @@ export function Assistant() {
     } catch (err) {
       const detail = err instanceof ApiError ? err.message : "The assistant could not be reached.";
       const hint = err instanceof ApiError && err.status === 503 && detail.includes("not configured")
-        ? " Add your key as ANTHROPIC_API_KEY in .env, then run make up."
+        ? " Add ANTHROPIC_API_KEY (or GEMINI_API_KEY) to .env, then run make up."
         : "";
       setMessages((m) => [...m, { role: "assistant", text: detail + hint, error: true }]);
     } finally {

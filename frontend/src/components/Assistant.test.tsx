@@ -40,9 +40,9 @@ describe("Assistant", () => {
   });
 
   it("explains how to configure the assistant when no key is set", async () => {
-    stubFetch(503, { detail: "The assistant is not configured (no ANTHROPIC_API_KEY)." });
+    stubFetch(503, { detail: "The assistant is not configured (no ANTHROPIC_API_KEY or GEMINI_API_KEY)." });
     render(<Assistant />);
     await userEvent.type(screen.getByLabelText("Your question"), "hello{Enter}");
-    expect(await screen.findByText(/Add your key as ANTHROPIC_API_KEY in \.env/)).toBeInTheDocument();
+    expect(await screen.findByText(/Add ANTHROPIC_API_KEY \(or GEMINI_API_KEY\) to \.env/)).toBeInTheDocument();
   });
 });

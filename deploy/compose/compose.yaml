@@ -370,6 +370,8 @@ services:
       - agent-audit:/data # append-only audit log of every chat
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-} # optional alternative to Claude (ADR-019)
+      AGENT_GEMINI_MODEL: ${AGENT_GEMINI_MODEL:-gemini-flash-latest}
       AGENT_MCP_URL: http://mcp-server:8006/mcp
       AGENT_MCP_TOKEN: ${AGENT_MCP_TOKEN:?run make env}
       AGENT_AUDIT_PATH: /data/audit.jsonl
