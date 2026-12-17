@@ -35,3 +35,6 @@ secrets/
 
 # Downloaded public datasets (fetched by make targets, hash-checked)
 /data/
+
+# Demo video output (published as a GitHub release asset, too big for git)
+docs/demo-video/
