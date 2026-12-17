@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from agent import audit
 from agent.claude import ClaudeClient
 from agent.config import Settings
+from agent.gemini import GeminiClient, ModelUnavailableError
 from agent.loop import ChatResult, LoopConfig, ModelClient, ProposedAction, ToolExecutor, run_chat
 from agent.mcp_tools import McpTools
 from agent.policy import (
@@ -69,6 +70,9 @@ def create_app(
 ) -> FastAPI:
     if llm is None and settings.anthropic_api_key is not None:
         llm = ClaudeClient(settings.anthropic_api_key.get_secret_value())
+    elif llm is None and settings.gemini_api_key is not None:
+        llm = GeminiClient(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+    log.info("assistant model", extra={"provider": type(llm).__name__ if llm else "none"})
     executor: ToolExecutor = tools or McpTools(
         settings.mcp_url, settings.mcp_token.get_secret_value()
     )
@@ -82,6 +86,7 @@ def create_app(
     )
 
     app = FastAPI(title="Maintenance assistant")
+    app.state.llm = llm  # which model client answers (visible to tests and debugging)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -113,7 +118,7 @@ def create_app(
             finish("not_configured")
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
-                "The assistant is not configured (no ANTHROPIC_API_KEY).",
+                "The assistant is not configured (no ANTHROPIC_API_KEY or GEMINI_API_KEY).",
             )
         if not limiter.allow():
             finish("rate_limited")
@@ -149,6 +154,15 @@ def create_app(
                 "model call failed", extra={"status": exc.status_code, "request_id": request_id}
             )
             finish(f"model_error_{exc.status_code}")
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
+            ) from exc
+        except ModelUnavailableError as exc:
+            log.warning(
+                "model call failed",
+                extra={"status": exc.status_code, "error": str(exc), "request_id": request_id},
+            )
+            finish(f"model_error_{exc.status_code or 'unreachable'}")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
             ) from exc

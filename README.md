@@ -35,7 +35,7 @@ The brief had three parts. Here is where each one lives:
 | **Simulated data flow for predictive maintenance** | Motor physics with load-dependent temperature and current, noise, and four fault types (bearing wear, overheating, imbalance, electrical) that you can inject on demand. Data flows: readings → 60 s feature windows (RMS, kurtosis, slopes, …) → ML. |
 | **Predictive analytics** | LightGBM models for fault class, severity, remaining useful life and a health score, plus an Isolation Forest for anomalies, with SHAP explanations ("why the model thinks so"). |
 | **Prescriptive analytics** | A rule-based prescription engine turns a diagnosis into urgency, step-by-step actions, required parts with live stock from a mock CMMS, and estimated downtime. |
-| **Agentic (autonomous) intelligence** | A maintenance assistant (Claude, through our own **MCP server**) answers questions from live data and can draft tickets. It only **proposes** changes: a person approves each one, and every step is audited. |
+| **Agentic (autonomous) intelligence** | A maintenance assistant (Claude or Gemini, through our own **MCP server**) answers questions from live data and can draft tickets. It only **proposes** changes: a person approves each one, and every step is audited. |
 | **AI vision for quality analysis** | A simulated inspection camera photographs every part, and a vision model flags scratches, spots and cracks and shows where they are. A PatchCore benchmark on **real** circuit-board photos is included. |
 
 ## Architecture
@@ -55,7 +55,7 @@ flowchart LR
   ML --> DB
   DB --> GW["API Gateway<br/>sign-in · roles · REST"]
   GW --> UI["React dashboard"]
-  UI -- chat --> AG["Agent<br/>(Claude)"]
+  UI -- chat --> AG["Agent<br/>(Claude or Gemini)"]
   AG -- "MCP tools" --> MCP["MCP Server"]
   MCP --> GW
   MCP --> CMMS["Mock CMMS<br/>parts · tickets · rules"]
@@ -115,17 +115,24 @@ grep MAINTENANCE_PASSWORD .env
 
 ### 4. (Optional) Turn on the AI assistant
 
-The assistant needs your own [Anthropic API key](https://console.anthropic.com/). Everything else
-works without one.
+Everything else works without this step. The assistant needs **one** API key, from either
+provider ([ADR-019](docs/adr/019-gemini-as-optional-model.md)):
+
+| Provider | Cost | Get a key |
+|---|---|---|
+| Claude (Anthropic), the default | prepaid credit; a few cents per question at most | [console.anthropic.com](https://console.anthropic.com/) → API Keys |
+| Gemini (Google) | free tier with daily limits | [aistudio.google.com](https://aistudio.google.com/apikey) → Create API key |
+
+Add it to `.env` and restart:
 
 ```sh
-echo 'ANTHROPIC_API_KEY=sk-ant-your-key' >> .env
+echo 'ANTHROPIC_API_KEY=sk-ant-your-key' >> .env   # or: echo 'GEMINI_API_KEY=your-key' >> .env
 make up
 ```
 
-The key stays in your `.env` and is never committed. Each question costs a few cents at most.
-Chats are limited to 10 per minute and 200 per day (set `AGENT_MAX_CHATS_PER_DAY` in `.env` to
-change the daily cap).
+If both are set, Claude is used. The key stays in your `.env` and is never committed. Chats are
+limited to 10 per minute and 200 per day (set `AGENT_MAX_CHATS_PER_DAY` in `.env` to change the
+daily cap). Without a key, the Assistant view says it isn't configured and explains how to add one.
 
 ### 5. Stop it
 
@@ -201,7 +208,7 @@ laptop CPU in about 120–160 ms per image:
 - **Reliability:** adapters reconnect by themselves (measured: 18 s after the simulator came back),
   stale data is flagged rather than shown as fresh, queues are bounded, bad messages are rejected
   without crashing anything, and clock jumps on the edge host are handled.
-- **Decisions are written down:** [18 ADRs](docs/adr/README.md) record the options that were
+- **Decisions are written down:** [19 ADRs](docs/adr/README.md) record the options that were
   considered, why one was chosen, and what would make us switch.
 
 ## Repository map
@@ -214,7 +221,7 @@ laptop CPU in about 120–160 ms per image:
 | `services/ml-service` | Anomaly, fault class, severity, RUL, health score, SHAP explanations |
 | `services/api-gateway` | REST API with sign-in and roles, for the dashboard and the agent |
 | `services/mcp-server` | MCP server: plant tools for AI agents, read and propose-only write |
-| `services/agent` | The assistant: Claude with MCP tools, bounded, rate-limited and audited |
+| `services/agent` | The assistant: Claude or Gemini with MCP tools, bounded, rate-limited and audited |
 | `services/cmms` | Mock CMMS: spare parts, tickets, schedules, prescription rules |
 | `services/vision-service` | Simulated inspection camera and defect model |
 | `frontend/` | React + TypeScript dashboard |

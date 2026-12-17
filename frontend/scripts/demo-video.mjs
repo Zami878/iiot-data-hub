@@ -6,6 +6,7 @@
 // editing. Long waits (the model noticing a fault, the assistant thinking) are written to
 // skips.json so make-demo-video.sh can cut them out. Nothing in the app is faked: the fault is
 // injected into the simulator and everything after it is the real pipeline reacting.
+/* global document, window, addEventListener, setTimeout */ // the overlay code runs in the browser
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -95,10 +96,8 @@ let page;
 const caption = (html, ms = 0) => page.evaluate((h) => window.__demo.caption(h), html).then(() => sleep(ms));
 const card = (html, ms = 0) => page.evaluate((h) => window.__demo.card(h), html).then(() => sleep(ms));
 
-let mouse = { x: W / 2, y: H / 2 };
 async function moveTo(x, y, steps = 28) {
   await page.mouse.move(x, y, { steps });
-  mouse = { x, y };
 }
 async function click(locator, pause = 700) {
   await locator.scrollIntoViewIfNeeded();
