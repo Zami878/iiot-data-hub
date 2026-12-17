@@ -240,6 +240,8 @@ services:
       API_AGENT_URL: http://agent:8005
       API_CMMS_URL: http://cmms:8007
       API_VISION_URL: http://vision-service:8008
+      API_DEVICE_LAYER_URL: http://device-layer:8001
+      API_FEATURE_URL: http://feature-service:8003
       API_USERS_PATH: /run/secrets/users
       API_JWT_SECRET: ${AUTH_JWT_SECRET:?run make env}
       API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?run make env}

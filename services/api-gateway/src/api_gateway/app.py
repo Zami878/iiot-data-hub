@@ -19,6 +19,7 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints
 
+from api_gateway.alerts import AlertEpisode, alert_episodes
 from api_gateway.auth import (
     COOKIE,
     LoginLimiter,
@@ -64,6 +65,7 @@ class ReadingQueries(Protocol):
     async def device_ids(self, lookback_s: int = 3600) -> list[str]: ...
     async def latest_prediction(self, device_id: str, lookback_s: int = 600) -> Row | None: ...
     async def history(self, device_id: str, metric: str, minutes: int, bin_s: int) -> list[Row]: ...
+    async def fault_predictions(self, hours: int = 24) -> list[Row]: ...
 
 
 def parse_influx_time(value: str) -> datetime:
@@ -187,7 +189,9 @@ def create_app(settings: Settings) -> FastAPI:
             base_url=settings.cmms_url, timeout=10, headers={"Authorization": f"Bearer {token}"}
         )
         app.state.vision = httpx.AsyncClient(base_url=settings.vision_url, timeout=10)
+        app.state.edge = httpx.AsyncClient(timeout=3)
         yield
+        await app.state.edge.aclose()
         await app.state.vision.aclose()
         await store.close()
         await app.state.agent.aclose()
@@ -335,6 +339,39 @@ def create_app(settings: Settings) -> FastAPI:
                 status.HTTP_503_SERVICE_UNAVAILABLE, "A backend service is not reachable."
             ) from exc
         return JSONResponse(status_code=response.status_code, content=response.json())
+
+    @app.get("/api/v1/alerts", tags=["motors"])
+    async def alerts(
+        store: Store, hours: Annotated[int, Query(ge=1, le=168)] = 24
+    ) -> list[AlertEpisode]:
+        """Fault episodes over the last `hours`, newest first (flicker merged, blips dropped)."""
+        try:
+            rows = await store.fault_predictions(hours)
+        except StorageError as exc:
+            raise unavailable(exc) from exc
+        for row in rows:
+            row["ts"] = parse_influx_time(row["time"])
+        return alert_episodes(rows, datetime.now(UTC))[:100]
+
+    @app.get("/api/v1/edge", tags=["motors"])
+    async def edge(request: Request) -> dict[str, Any]:
+        """Counters from the edge Device Layer and the Feature Service; null if unreachable."""
+        client: httpx.AsyncClient = request.app.state.edge
+
+        async def stats(url: str) -> dict[str, Any] | None:
+            try:
+                response = await client.get(f"{url}/stats")
+                response.raise_for_status()
+                body: dict[str, Any] = response.json()
+            except (httpx.HTTPError, ValueError) as exc:
+                log.warning("edge stats unavailable", extra={"url": url, "error": repr(exc)})
+                return None
+            return body
+
+        device_layer, features = await asyncio.gather(
+            stats(settings.device_layer_url), stats(settings.feature_url)
+        )
+        return {"device_layer": device_layer, "feature_service": features}
 
     @app.get("/api/v1/motors/{device_id}/prescription", tags=["maintenance"])
     async def prescription(device_id: DeviceId, store: Store, cmms: Cmms) -> JSONResponse:

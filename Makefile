@@ -1,5 +1,5 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
-COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
+COMPOSE := docker compose -f deploy/compose/compose.yaml $(if $(CLOUD),-f deploy/cloud/compose.cloud.yaml) --env-file .env
 
 .PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train demo-video eval-llm test-integration
 

@@ -270,3 +270,51 @@ export async function signOut(): Promise<void> {
 }
 
 export const canApprove = (role: Role | undefined) => role === "maintenance" || role === "admin";
+
+/** One fault episode: consecutive fault predictions for a motor (gateway alerts.py). */
+export interface AlertEpisode {
+  device_id: string;
+  fault_class: FaultClass;
+  peak_severity: Severity;
+  min_health: number;
+  started: string;
+  last_seen: string;
+  ongoing: boolean;
+  predictions: number;
+}
+
+export const fetchAlerts = (hours: number, signal?: AbortSignal) =>
+  getJson<AlertEpisode[]>(`/api/v1/alerts?hours=${hours}`, signal);
+
+export interface DeviceLayerStats {
+  written: number;
+  pending: number;
+  dropped: number;
+  rejected: number;
+  republished_batches: number;
+  clock_corrected: number;
+  clock_skewed_devices: string[];
+  republish_dropped: number;
+  modbus_poll_errors: number;
+  last_write_ok: boolean;
+  devices_online: Record<string, boolean>;
+}
+
+export interface FeatureStats {
+  batches: number;
+  rejected: number;
+  clock_resets: number;
+  dropped_late: number;
+  feature_vectors: number;
+  devices: string[];
+  written: number;
+  pending: number;
+}
+
+/** Edge counters; a section is null when that service is unreachable. */
+export interface EdgeStats {
+  device_layer: DeviceLayerStats | null;
+  feature_service: FeatureStats | null;
+}
+
+export const fetchEdge = (signal?: AbortSignal) => getJson<EdgeStats>("/api/v1/edge", signal);
