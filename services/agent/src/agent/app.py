@@ -13,9 +13,16 @@ from pydantic import BaseModel, Field, StringConstraints
 from agent import audit
 from agent.claude import ClaudeClient
 from agent.config import Settings
+from agent.gemini import GeminiClient, ModelUnavailableError
 from agent.loop import ChatResult, LoopConfig, ModelClient, ProposedAction, ToolExecutor, run_chat
 from agent.mcp_tools import McpTools
-from agent.policy import MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS, RateLimiter, allowed_tools
+from agent.policy import (
+    MAX_HISTORY_TURNS,
+    MAX_MESSAGE_CHARS,
+    DailyBudget,
+    RateLimiter,
+    allowed_tools,
+)
 from agent.proposals import ProposalError, ProposalStore
 from mcp_server.tools import PERMISSIONS
 
@@ -63,6 +70,9 @@ def create_app(
 ) -> FastAPI:
     if llm is None and settings.anthropic_api_key is not None:
         llm = ClaudeClient(settings.anthropic_api_key.get_secret_value())
+    elif llm is None and settings.gemini_api_key is not None:
+        llm = GeminiClient(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+    log.info("assistant model", extra={"provider": type(llm).__name__ if llm else "none"})
     executor: ToolExecutor = tools or McpTools(
         settings.mcp_url, settings.mcp_token.get_secret_value()
     )
@@ -70,11 +80,13 @@ def create_app(
     proposable = allowed_tools(PERMISSIONS, settings.proposal_permissions) - allowed
     store = ProposalStore()
     limiter = RateLimiter(settings.max_chats_per_minute)
+    budget = DailyBudget(settings.max_chats_per_day, settings.budget_path)
     loop_config = LoopConfig(
         settings.model, settings.effort, settings.max_tokens, settings.max_tool_rounds
     )
 
     app = FastAPI(title="Maintenance assistant")
+    app.state.llm = llm  # which model client answers (visible to tests and debugging)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -106,12 +118,19 @@ def create_app(
             finish("not_configured")
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
-                "The assistant is not configured (no ANTHROPIC_API_KEY).",
+                "The assistant is not configured (no ANTHROPIC_API_KEY or GEMINI_API_KEY).",
             )
         if not limiter.allow():
             finish("rate_limited")
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions; please wait a minute."
+            )
+        if not budget.allow():
+            finish("daily_cap")
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "The assistant has answered its maximum number of questions for today. "
+                "It will be available again after midnight UTC.",
             )
         try:
 
@@ -134,7 +153,23 @@ def create_app(
             log.warning(
                 "model call failed", extra={"status": exc.status_code, "request_id": request_id}
             )
+            budget.release()
             finish(f"model_error_{exc.status_code}")
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
+            ) from exc
+        except ModelUnavailableError as exc:
+            log.warning(
+                "model call failed",
+                extra={"status": exc.status_code, "error": str(exc), "request_id": request_id},
+            )
+            budget.release()
+            finish(f"model_error_{exc.status_code or 'unreachable'}")
+            if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+                raise HTTPException(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    "The language model is busy (rate limit). Please wait a minute and ask again.",
+                ) from exc
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
             ) from exc
@@ -143,6 +178,7 @@ def create_app(
                 "model unreachable",
                 extra={"error": repr(exc), "cause": repr(exc.__cause__), "request_id": request_id},
             )
+            budget.release()
             finish("model_unreachable")
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model could not be reached."

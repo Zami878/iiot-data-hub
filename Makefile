@@ -1,7 +1,7 @@
 # One entry point for humans and CI (ADR-006): CI calls these same targets.
 COMPOSE := docker compose -f deploy/compose/compose.yaml --env-file .env
 
-.PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train eval-llm test-integration
+.PHONY: help sync lint fmt typecheck test check ui-check ui-dev screenshots contracts env up down clean logs ps fault repair train demo-video eval-llm test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -38,7 +38,8 @@ contracts: ## Regenerate JSON Schemas in /contracts from the code
 	uv run python -m iiot_common.contracts contracts
 
 env: ## Generate .env and secrets/ with random credentials (never overwrites)
-	uv run python scripts/gen_env.py
+	@# Only the password hasher is needed here, not the whole project (no PyTorch on a fresh clone)
+	uv run --no-project --with 'argon2-cffi>=25.1' python scripts/gen_env.py
 
 up: env ## Build and start the whole stack, wait until every service is healthy
 	@# Regenerate broker logins first; HUP makes a running Mosquitto re-read passwords and ACLs
@@ -86,6 +87,9 @@ benchmark-vision: ## PatchCore on real VisA circuit-board photos (downloads 1.9 
 
 benchmark-mvtec: ## PatchCore on MVTec AD screw/metal_nut/cable/transistor (download by hand: ADR-018)
 	uv run ml-patchcore mvtec --root data/mvtec
+
+demo-video: ## Record the demo video from the running stack into docs/demo-video/ (needs make up)
+	./scripts/make-demo-video.sh
 
 eval-llm: ## LLM evals against the running stack (COSTS MONEY: calls Claude, ~6 questions)
 	uv run --env-file .env pytest -m llm_eval tests/llm_evals -v

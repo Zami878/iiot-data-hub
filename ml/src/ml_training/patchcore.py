@@ -245,7 +245,11 @@ class PatchCore:
 
 
 def pixel_auroc(maps: list[Tensor], masks: list[Tensor], seed: int = SEED) -> float:
-    """Pixel AUROC over defective test images, on a random 10 % of pixels to bound memory."""
+    """Pixel AUROC over defective test images only, on a random 10 % of pixels to bound memory.
+
+    Not the papers' definition (they include good test images, whose pixels are all negatives),
+    so the reports mark it with * and compare only image AUROC with published numbers.
+    """
     scores = torch.cat([m.flatten() for m in maps])
     truth = torch.cat([m.flatten() for m in masks])
     keep = torch.randperm(len(scores), generator=torch.Generator().manual_seed(seed))
@@ -324,7 +328,7 @@ def published_section(dataset: str, results: list[dict[str, Any]]) -> list[str]:
         lines = [
             "## Published PatchCore (Roth et al. 2022, PatchCore-10 %, Tables S1/S2)",
             "",
-            "| Category | Ours image / pixel AUROC | Paper image / pixel AUROC |",
+            "| Category | Ours image / pixel* AUROC | Paper image / pixel AUROC |",
             "|---|---|---|",
         ]
         for r in results:
@@ -364,7 +368,7 @@ def report(dataset: str, results: list[dict[str, Any]]) -> str:
         "WideResNet-50 features, 10,000-patch memory bank, CPU only. The pass/fail threshold is",
         "set on held-out GOOD training images (99th percentile), never on the test set.",
         "",
-        "| Category | Test good / defective | Image AUROC | Pixel AUROC | Defects caught | "
+        "| Category | Test good / defective | Image AUROC | Pixel AUROC* | Defects caught | "
         "False alarms | Fit time | ms per image (CPU) |",
         "|---|---|---|---|---|---|---|---|",
     ]
@@ -383,6 +387,9 @@ def report(dataset: str, results: list[dict[str, Any]]) -> str:
         "- AUROC: chance a random defective image scores above a random good one (1.0 perfect).",
         "- Defects caught / false alarms: at the fixed threshold, the share of defective test",
         "  images flagged, and the share of good test images wrongly flagged.",
+        "- Pixel AUROC*: computed over the defective test images only (good images are left",
+        "  out). The papers compute it over all test images, so only image AUROC compares",
+        "  like for like.",
         "",
         *published_section(dataset, results),
     ]

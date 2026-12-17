@@ -24,6 +24,10 @@ from iiot_common.reading import Reading
 READINGS_TABLE = "readings"
 FEATURES_TABLE = "features"
 PREDICTIONS_TABLE = "predictions"
+# Rows stamped further in the future than this are clock errors (a device or host whose clock was
+# ahead). Queries ignore them; otherwise "latest value" would stay frozen on them for hours.
+MAX_CLOCK_SKEW_S = 60
+NOT_FUTURE = f"AND time <= now() + INTERVAL '{MAX_CLOCK_SKEW_S} seconds' "
 
 
 def _escape_tag(value: str) -> str:
@@ -168,6 +172,7 @@ class InfluxStore:
             f"SELECT time, metric, value, unit, quality, source_protocol "  # noqa: S608
             f"FROM {READINGS_TABLE} "
             f"WHERE device_id = $device_id AND time > now() - INTERVAL '{int(lookback_s)} seconds' "
+            f"{NOT_FUTURE}"
             f"ORDER BY time DESC",
             {"device_id": device_id},
         )
@@ -179,7 +184,8 @@ class InfluxStore:
     async def device_ids(self, lookback_s: int = 3600) -> list[str]:
         rows = await self.query(
             f"SELECT DISTINCT device_id FROM {READINGS_TABLE} "  # noqa: S608
-            f"WHERE time > now() - INTERVAL '{int(lookback_s)} seconds' ORDER BY device_id"
+            f"WHERE time > now() - INTERVAL '{int(lookback_s)} seconds' "
+            f"{NOT_FUTURE}ORDER BY device_id"
         )
         return [row["device_id"] for row in rows]
 
@@ -189,6 +195,7 @@ class InfluxStore:
         rows = await self.query(
             f"SELECT * FROM {PREDICTIONS_TABLE} "  # noqa: S608 - constants only; values are parameters
             f"WHERE device_id = $device_id AND time > now() - INTERVAL '{int(lookback_s)} seconds' "
+            f"{NOT_FUTURE}"
             f"ORDER BY time DESC LIMIT 1",
             {"device_id": device_id},
         )
@@ -201,6 +208,7 @@ class InfluxStore:
         return await self.query(
             f"SELECT date_bin(INTERVAL '{int(bin_s)} seconds', time) AS t, avg(value) AS v "  # noqa: S608
             f"FROM {READINGS_TABLE} WHERE device_id = $device_id AND metric = $metric "
-            f"AND time > now() - INTERVAL '{int(minutes)} minutes' GROUP BY t ORDER BY t",
+            f"AND time > now() - INTERVAL '{int(minutes)} minutes' "
+            f"{NOT_FUTURE}GROUP BY t ORDER BY t",
             {"device_id": device_id, "metric": metric},
         )

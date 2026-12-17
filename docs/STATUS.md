@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-30
+Last updated: 2026-12-17
 
 ## What this is
 
@@ -22,7 +22,8 @@ in scope, what is a stretch goal, and what is out.
 | M5 | Vision quality check | done (PR #8 merged) |
 | M6 | Login and roles, threat model, runbooks, demo script | done (PR #9 merged) |
 | B1 | NASA C-MAPSS RUL benchmark | done (PR #10) |
-| B2 | Real-photo vision benchmark (PatchCore on VisA + MVTec) | done on `feat/real-vision` |
+| B2 | Real-photo vision benchmark (PatchCore on VisA + MVTec) | done (PR #11) |
+| S1 | Submission: clock-jump fix, daily chat cap, README, demo video | in progress (`fix/feature-clock-jump`) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
 
@@ -113,6 +114,19 @@ in scope, what is a stretch goal, and what is out.
 - About 120–160 ms per image on the laptop CPU. The live vision-service still uses ADR-015
   (synthetic); serving PatchCore via ONNX is the next step.
 
+## S1 verified (2026-12-17, owner's machine)
+
+- Found on the live stack: after the host clock ran 5.5 h ahead and was corrected, the Feature
+  Service stopped emitting windows and "latest value" queries kept returning future-dated rows,
+  so the dashboard froze and injected faults never appeared (3 integration tests failed).
+  Fixed: the engine restarts a device's window on a backward clock jump, and queries ignore rows
+  more than 60 s in the future. New integration test; runbook entries.
+- InfluxDB would not start after an unclean shutdown (28 empty files); recovered without data
+  loss by deleting only the empty files (runbook entry).
+- Assistant: daily cap on chats (`AGENT_MAX_CHATS_PER_DAY`, default 200), kept across restarts.
+- `make check`: 232 Python tests; `make ui-check`: 25; `make test-integration`: 21, all passing.
+- `make demo-video` records the demo from the live stack (captions, title cards, waits cut).
+
 ## Remaining (stretch goals from ADR-008, in order)
 
 Grafana dashboards → broker TLS and OPC UA certificate security → Kubernetes manifests on kind →
@@ -128,7 +142,7 @@ Also open: run `make eval-llm` with the owner's API key; the owner's design feed
 ## Known limitations (accepted for the prototype)
 
 - OPC UA security mode None, Modbus unauthenticated; both internal-only (ADR-009).
-- No TLS on MQTT, no API login yet (M6 / stretch).
+- No TLS on MQTT (stretch goal).
 - The Device Layer's buffer is in memory: data is kept through database outages, not through a
   Device Layer restart.
 
