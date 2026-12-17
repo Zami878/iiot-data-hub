@@ -22,7 +22,7 @@ Datasets (both checked 2026-11-30):
 - **MVTec AD** (Bergmann et al.): real photos of 15 objects. We use screw, metal nut, cable
   and transistor. The licence is CC BY-NC-SA 4.0 ("not allowed to use the dataset for commercial
   purposes"). We use it only as a personal learning benchmark: it is downloaded, never committed,
-  never shipped, and its results are labelled. Open question for the mentor: may Incedo use it
+  never shipped, and its results are labelled. Open question: may a company use it
   internally?
 
 Concepts:

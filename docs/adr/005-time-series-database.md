@@ -2,7 +2,7 @@
 
 Status: accepted (spike passed with one setting changed, see "Spike results")
 Date: 2026-11-29
-Decision owner: project owner (delegated the final call to Claude; to be reviewed with mentor)
+Decision owner: project owner (delegated the final call to Claude; to be reviewed)
 
 ## Context
 

@@ -4,7 +4,7 @@ Last updated: 2026-12-17
 
 ## What this is
 
-A complete **prototype** of the IIoT Data Hub (pre-intern project). Every part of the problem
+A complete **prototype** of the IIoT Data Hub (solo project). Every part of the problem
 statement works end to end, with a solid engineering baseline. See ADR-008 for exactly what is
 in scope, what is a stretch goal, and what is out.
 

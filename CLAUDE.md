@@ -1,7 +1,7 @@
 # IIoT Data Hub: Project Guide for Claude Code
 
 > **⭐ SCOPE FIRST: read [ADR-008](docs/adr/008-prototype-scope.md) before anything else.**
-> This is a **complete prototype** (pre-intern project), not a production system. ADR-008 overrides
+> This is a **complete prototype** (solo project), not a production system. ADR-008 overrides
 > the production "definition of done" in section 3 and the milestones in section 6: every part of
 > the problem statement must work end to end with tests, CI, basic security and docs; Kubernetes,
 > CD, signing, TLS, tracing and load tests are stretch goals only. Current progress: `docs/STATUS.md`.
@@ -13,7 +13,7 @@
 
 ## 0. How we work together (read this first)
 
-I am a pre-joining engineer at Incedo (Hi-Tech group). This is an internal-team project. It is not graded, but the company will judge my engineering quality by it. The goal is a **working, production-grade system**, not a demo.
+I am the sole engineer on this project. It is not graded, but reviewers will judge my engineering quality by it. The goal is a **working, production-grade system**, not a demo.
 
 **Your operating rules:**
 
@@ -24,7 +24,7 @@ I am a pre-joining engineer at Incedo (Hi-Tech group). This is an internal-team 
    - Label them clearly: the **best-quality option** (what a mature production team would pick with no constraints), the **balanced option** (best trade-off for this project given my time, skills and resources), and the **simplest option** (fastest to build, with its limits). Say which one you recommend and why.
    - Explain what would make us switch later (for example: scale, team size, compliance, cost), and what migrating away would cost.
    - Give a recommendation with reasons, then wait for my decision.
-   - Record the outcome as an ADR in `docs/adr/` (template in the appendix), including why we chose it over the better and simpler alternatives, so I can explain the decision to my mentor and team.
+   - Record the outcome as an ADR in `docs/adr/` (template in the appendix), including why we chose it over the better and simpler alternatives, so I can explain the decision to reviewers.
 3. **Working software over scaffolding.** Build in thin vertical slices. At every milestone I should be able to run one command and see real data flowing end to end.
 4. **Never claim something works unless you ran it.** State what you ran and what the output was. If you could not run something, say so.
 5. **Small steps.** Small commits, conventional commit messages, tests with every feature, CI green before moving on.
@@ -246,7 +246,7 @@ Do not decide these alone. For each: research, compare options in a table, recom
 | D15 | Observability stack | OpenTelemetry + Prometheus + Grafana + Loki/Tempo | Footprint, integration |
 | D16 | Secrets management | SOPS, sealed secrets, Vault, cloud secret store | Complexity vs safety |
 
-Also ask me: **which part(s) of the system I am personally expected to own** (my mentor may assign me a slice, such as the Device Layer with industrial protocols). Design all boundaries cleanly so any slice can be owned independently.
+Also ask me: **which part(s) of the system I am personally expected to own** (a reviewer may assign me a slice, such as the Device Layer with industrial protocols). Design all boundaries cleanly so any slice can be owned independently.
 
 ---
 
