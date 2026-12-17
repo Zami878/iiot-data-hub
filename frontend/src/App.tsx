@@ -1,7 +1,9 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { Alerts } from "./components/Alerts";
 import { Assistant } from "./components/Assistant";
+import { Edge } from "./components/Edge";
 import { Kpis } from "./components/Kpis";
 import { Maintenance } from "./components/Maintenance";
 import { Quality } from "./components/Quality";
@@ -37,13 +39,12 @@ function MoonIcon() {
   );
 }
 
-type View = "overview" | "maintenance" | "quality" | "assistant";
+const VIEWS = ["overview", "alerts", "quality", "maintenance", "edge", "assistant"] as const;
+type View = (typeof VIEWS)[number];
 
 function viewFromHash(): View {
-  if (window.location.hash === "#assistant") return "assistant";
-  if (window.location.hash === "#maintenance") return "maintenance";
-  if (window.location.hash === "#quality") return "quality";
-  return "overview";
+  const hash = window.location.hash.slice(1);
+  return (VIEWS as readonly string[]).includes(hash) ? (hash as View) : "overview";
 }
 
 /** The current view follows the URL hash, so links and the back button work. */
@@ -83,6 +84,9 @@ function Dashboard({ username, role, onSignOut }: { username: string; role: stri
   const [selected, setSelected] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(15);
   const now = useNow();
+  useEffect(() => {
+    document.title = `${view.charAt(0).toUpperCase()}${view.slice(1)} · IIoT Data Hub`;
+  }, [view]);
 
   const overview = useQuery({ queryKey: ["overview"], queryFn: ({ signal }) => fetchOverview(signal), refetchInterval: 2000 });
   const motors = sortMotors(overview.data?.motors ?? []);
@@ -139,16 +143,21 @@ function Dashboard({ username, role, onSignOut }: { username: string; role: stri
       <div className="layout">
         <nav className="sidenav" aria-label="Main">
           <a className="navlink" href="#overview" aria-current={view === "overview" ? "page" : undefined}>Overview</a>
-          <span className="navlink" aria-disabled="true">
+          <a className="navlink" href="#alerts" aria-current={view === "alerts" ? "page" : undefined}>
             Alerts {attention > 0 && <span className="count-badge num" aria-label={`${attention} motors need attention`}>{attention}</span>}
-          </span>
+          </a>
           <a className="navlink" href="#quality" aria-current={view === "quality" ? "page" : undefined}>Quality</a>
           <a className="navlink" href="#maintenance" aria-current={view === "maintenance" ? "page" : undefined}>Maintenance</a>
+          <a className="navlink" href="#edge" aria-current={view === "edge" ? "page" : undefined}>Edge</a>
           <a className="navlink" href="#assistant" aria-current={view === "assistant" ? "page" : undefined}>Assistant</a>
         </nav>
 
         <main className="main" id="main">
-          {view === "quality" ? (
+          {view === "alerts" ? (
+            <Alerts now={now} />
+          ) : view === "edge" ? (
+            <Edge motors={motors} />
+          ) : view === "quality" ? (
             <>
               <div className="page-head">
                 <div>

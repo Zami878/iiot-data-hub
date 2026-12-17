@@ -31,6 +31,11 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
           </svg>
           <span className="brand-name">IIoT Data Hub</span>
         </div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          A working prototype of an industrial IoT platform: motors over MQTT, Modbus TCP and OPC UA,
+          ML fault prediction, prescriptions, an AI maintenance assistant and vision quality checks.
+          All plant data is simulated.
+        </p>
         <h1 style={{ fontSize: 20, fontWeight: 650 }}>Sign in</h1>
         <label className="field">
           <span>Username</span>

@@ -18,6 +18,7 @@ class FakeStore:
         self.rows: dict[str, list[dict[str, Any]]] = {}
         self.predictions: dict[str, dict[str, Any]] = {}
         self.history_calls: list[tuple[str, str, int, int]] = []
+        self.faults: list[dict[str, Any]] = []
         self.fail = False
 
     async def ping(self) -> bool:
@@ -47,6 +48,11 @@ class FakeStore:
     ) -> list[dict[str, Any]]:
         self.history_calls.append((device_id, metric, minutes, bin_s))
         return [{"t": "2026-11-29T10:00:00", "v": 1.5}, {"t": "2026-11-29T10:00:05", "v": 1.6}]
+
+    async def fault_predictions(self, hours: int = 24) -> list[dict[str, Any]]:
+        if self.fail:
+            raise StorageError("down")
+        return [dict(r) for r in self.faults]
 
 
 def row(metric: str, value: float, unit: str, age_s: float) -> dict[str, Any]:
@@ -278,3 +284,35 @@ def test_vision_inputs_are_validated_before_forwarding(store: FakeStore) -> None
         assert c.get("/api/v1/vision/images/part-1.png").status_code == 422
         too_big = b"x" * 1_000_001
         assert c.post("/api/v1/vision/inspect", content=too_big).status_code == 413
+
+
+def test_alerts_group_fault_predictions_into_episodes(client: TestClient, store: FakeStore) -> None:
+    now = datetime.now(UTC).replace(tzinfo=None)
+    store.faults = [
+        {
+            "time": (now - timedelta(seconds=s)).isoformat(),
+            "device_id": "motor-2",
+            "fault_class": "bearing_wear",
+            "severity": "high",
+            "health_score": 30.0,
+        }
+        for s in (40, 30, 20, 10)
+    ]
+    [episode] = client.get("/api/v1/alerts?hours=1").json()
+    assert episode["device_id"] == "motor-2"
+    assert episode["ongoing"] is True
+    assert episode["predictions"] == 4
+    assert client.get("/api/v1/alerts?hours=0").status_code == 422
+    store.fail = True
+    assert client.get("/api/v1/alerts").status_code == 503
+
+
+def test_edge_stats_are_null_when_services_are_unreachable() -> None:
+    settings = Settings(
+        influx_token="unused",
+        auth_required=False,
+        device_layer_url="http://127.0.0.1:9",  # nothing listens on the discard port
+        feature_url="http://127.0.0.1:9",
+    )
+    with TestClient(create_app(settings)) as c:
+        assert c.get("/api/v1/edge").json() == {"device_layer": None, "feature_service": None}

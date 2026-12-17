@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     agent_url: str = "http://localhost:8005"  # the assistant (ADR-013)
     cmms_url: str = "http://localhost:8007"  # the mock CMMS (ADR-014)
     vision_url: str = "http://localhost:8008"  # the vision quality check (ADR-015)
+    device_layer_url: str = "http://localhost:8001"  # edge ingest stats (Edge page)
+    feature_url: str = "http://localhost:8003"  # feature service stats (Edge page)
     # Login and roles (ADR-016). Secure by default: startup fails without the secrets.
     auth_required: bool = True
     users_path: Path | None = None

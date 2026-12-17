@@ -201,6 +201,15 @@ class InfluxStore:
         )
         return rows[0] if rows else None
 
+    async def fault_predictions(self, hours: int = 24) -> list[dict[str, Any]]:
+        """Predictions that named a fault over the last `hours` (for alert episodes)."""
+        return await self.query(
+            "SELECT time, device_id, fault_class, severity, health_score "  # noqa: S608
+            f"FROM {PREDICTIONS_TABLE} WHERE fault_class <> 'none' "
+            f"AND time > now() - INTERVAL '{int(hours)} hours' "
+            f"{NOT_FUTURE}ORDER BY device_id, time"
+        )
+
     async def history(
         self, device_id: str, metric: str, minutes: int, bin_s: int
     ) -> list[dict[str, Any]]:

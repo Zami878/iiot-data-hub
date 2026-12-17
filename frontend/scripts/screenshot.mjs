@@ -67,6 +67,19 @@ for (const theme of ["light", "dark"]) {
   await page.close();
 }
 
+// The alerts and edge views (Edge waits two polls so the rates are filled in)
+for (const view of ["alerts", "edge"]) {
+  for (const theme of ["light", "dark"]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+    await page.context().addCookies(cookies);
+    await page.goto(`${url}/#${view}`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.waitForTimeout(7000);
+    await page.screenshot({ path: `${out}/${view}-${theme}-desktop.png`, fullPage: true });
+    await page.close();
+  }
+}
+
 // The assistant view: waits for the real answer (or the "not configured" hint without a key)
 for (const theme of ["light", "dark"]) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });

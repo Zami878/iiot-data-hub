@@ -161,11 +161,15 @@ symptom, why it happens, and how to fix it.
 5. **Quality.** Click a failed part to see where the defect is, or upload your own PNG.
 6. **Repair:** `make repair MOTOR=motor-2`, and the motor goes back to healthy.
 
-The full presenter script is in [docs/demo.md](docs/demo.md).
+The full presenter script is in [docs/demo.md](docs/demo.md). To host it with HTTPS on a small VM, see [docs/deploy-cloud.md](docs/deploy-cloud.md).
 
 | Assistant (live answer, tools it used) | Maintenance (prescription, parts, tickets) | Quality (defect located) |
 |---|---|---|
 | ![Assistant](docs/design/screenshots/assistant-dark-desktop.png) | ![Maintenance](docs/design/screenshots/maintenance-light-desktop.png) | ![Quality](docs/design/screenshots/quality-light-desktop.png) |
+
+| Alerts (fault episodes from the prediction history) | Edge (protocols, ingest rate, buffer, clock fixes) |
+|---|---|
+| ![Alerts](docs/design/screenshots/alerts-light-desktop.png) | ![Edge](docs/design/screenshots/edge-dark-desktop.png) |
 
 ## Results
 

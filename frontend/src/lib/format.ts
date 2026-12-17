@@ -95,3 +95,10 @@ export function sortMotors(motors: MotorSummary[]): MotorSummary[] {
       a.device_id.localeCompare(b.device_id, undefined, { numeric: true }),
   );
 }
+
+/** Seconds -> "45 s" / "12 min" / "3.4 h" */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  return `${(seconds / 3600).toFixed(1)} h`;
+}
