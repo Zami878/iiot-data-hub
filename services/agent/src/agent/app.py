@@ -15,7 +15,13 @@ from agent.claude import ClaudeClient
 from agent.config import Settings
 from agent.loop import ChatResult, LoopConfig, ModelClient, ProposedAction, ToolExecutor, run_chat
 from agent.mcp_tools import McpTools
-from agent.policy import MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS, RateLimiter, allowed_tools
+from agent.policy import (
+    MAX_HISTORY_TURNS,
+    MAX_MESSAGE_CHARS,
+    DailyBudget,
+    RateLimiter,
+    allowed_tools,
+)
 from agent.proposals import ProposalError, ProposalStore
 from mcp_server.tools import PERMISSIONS
 
@@ -70,6 +76,7 @@ def create_app(
     proposable = allowed_tools(PERMISSIONS, settings.proposal_permissions) - allowed
     store = ProposalStore()
     limiter = RateLimiter(settings.max_chats_per_minute)
+    budget = DailyBudget(settings.max_chats_per_day, settings.budget_path)
     loop_config = LoopConfig(
         settings.model, settings.effort, settings.max_tokens, settings.max_tool_rounds
     )
@@ -112,6 +119,13 @@ def create_app(
             finish("rate_limited")
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions; please wait a minute."
+            )
+        if not budget.allow():
+            finish("daily_cap")
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "The assistant has answered its maximum number of questions for today. "
+                "It will be available again after midnight UTC.",
             )
         try:
 
