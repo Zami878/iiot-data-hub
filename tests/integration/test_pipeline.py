@@ -12,7 +12,7 @@ import json
 import os
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import aiomqtt
@@ -66,11 +66,11 @@ def get(path: str) -> httpx.Response:
     return session().get(path)
 
 
-def telemetry(device: str, load: float) -> bytes:
+def telemetry(device: str, load: float, ts: datetime | None = None) -> bytes:
     return json.dumps(
         {
             "device": device,
-            "ts": datetime.now(UTC).isoformat(),
+            "ts": (ts or datetime.now(UTC)).isoformat(),
             "temperature_c": 50.0,
             "vibration_mm_s": 1.5,
             "current_a": 11.0,
@@ -312,6 +312,24 @@ def test_a_published_value_round_trips_to_the_api() -> None:
             telemetry(device, 42.5),
         )
     )
+
+    def load_value() -> float | None:
+        response = get(f"/api/v1/motors/{device}/latest")
+        if response.status_code != 200:
+            return None
+        return float(next(v["value"] for v in response.json()["values"] if v["metric"] == "load"))
+
+    assert eventually(load_value) == 42.5
+
+
+def test_a_reading_from_a_clock_in_the_future_does_not_freeze_latest() -> None:
+    """A device whose clock is an hour ahead must not hide the real, current values."""
+    device = f"itest-{uuid.uuid4().hex[:8]}"
+    sim_password = os.environ["SIM_MQTT_PASSWORD"]
+    topic = f"devices/{device}/telemetry"
+    future = datetime.now(UTC) + timedelta(hours=1)
+    asyncio.run(publish("simulator", sim_password, topic, telemetry(device, 99.0, ts=future)))
+    asyncio.run(publish("simulator", sim_password, topic, telemetry(device, 42.5)))
 
     def load_value() -> float | None:
         response = get(f"/api/v1/motors/{device}/latest")

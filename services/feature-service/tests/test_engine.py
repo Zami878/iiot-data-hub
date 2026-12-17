@@ -63,3 +63,23 @@ def test_parse_rejects_topic_device_mismatch() -> None:
         parse("iiot/v1/readings/motor-2", payload)
     with pytest.raises(ValueError):
         parse("iiot/v1/readings/motor-1", b"{}")
+
+
+def test_device_clock_jumping_back_restarts_its_window() -> None:
+    # A device (or the edge host) whose clock jumps back hours, e.g. after a reboot that set the
+    # hardware clock to local time. Without a reset, no window would close until event time
+    # caught up with the old, future timestamps: hours with no features and no predictions.
+    e = engine()
+    for s in range(60):
+        e.add(batch(s + 5 * 3600))  # clock 5 h ahead
+    resumed = [s for s in range(60) if e.add(batch(s)) is not None]
+    assert resumed and resumed[0] == 29  # starts fresh, like a new device
+    assert e.clock_resets == 1
+
+
+def test_late_batch_within_the_window_does_not_reset() -> None:
+    e = engine()
+    for s in range(40):
+        e.add(batch(s))
+    e.add(batch(15))  # a little late, but still inside the 60 s window
+    assert e.clock_resets == 0
