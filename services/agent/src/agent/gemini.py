@@ -23,6 +23,31 @@ import httpx
 API = "https://generativelanguage.googleapis.com/v1beta"
 RETRY_STATUS = {429, 500, 503}  # rate limited or overloaded: worth one or two more tries
 RETRIES = 2
+# The free tier has a low per-minute limit and its 429 says how long to wait (RetryInfo). We wait
+# that long, but never more than this: a person is waiting for the answer.
+MAX_RETRY_WAIT_S = 30.0
+
+
+def error_message(response: httpx.Response) -> str:
+    """Gemini's own error message, short enough for a log line (the body never holds the key)."""
+    try:
+        return str(response.json()["error"]["message"])[:300]
+    except ValueError, KeyError, TypeError:
+        return response.text[:300]
+
+
+def retry_after(response: httpx.Response, fallback_s: float) -> float:
+    """Seconds to wait before retrying: Gemini's RetryInfo if given (capped), else the fallback."""
+    try:
+        for detail in response.json()["error"].get("details", []):
+            if detail.get("@type", "").endswith("RetryInfo"):
+                seconds = float(str(detail["retryDelay"]).rstrip("s"))
+                return min(seconds, MAX_RETRY_WAIT_S)
+    except ValueError, KeyError, TypeError, AttributeError:
+        pass
+    return fallback_s
+
+
 _ids = itertools.count(1)
 
 
@@ -160,8 +185,8 @@ class GeminiClient:
                 raise ModelUnavailableError(f"Gemini unreachable: {exc!r}") from exc
             if response.status_code not in RETRY_STATUS or attempt == RETRIES:
                 break
-            await asyncio.sleep(self._retry_delay_s * 2**attempt)  # 2 s, then 4 s
+            fallback = self._retry_delay_s * 2**attempt  # 2 s, then 4 s
+            await asyncio.sleep(retry_after(response, fallback) if self._retry_delay_s else 0)
         if response.status_code >= 400:
-            # The error body never contains the key; keep only the start of it for the log.
-            raise ModelUnavailableError(response.text[:300], response.status_code)
+            raise ModelUnavailableError(error_message(response), response.status_code)
         return from_gemini_response(response.json(), self._model)

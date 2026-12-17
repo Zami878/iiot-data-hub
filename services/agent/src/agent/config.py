@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     # Optional alternative (ADR-019): used only when no Anthropic key is set.
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias="GEMINI_API_KEY")
-    gemini_model: str = "gemini-flash-latest"  # Google's alias for its current Flash model
+    gemini_model: str = "gemini-flash-lite-latest"  # most reliable on the free tier (ADR-019)
     audit_path: Path | None = None  # JSON lines; None = log only
     http_port: int = 8005
     log_level: str = "INFO"

@@ -24,15 +24,24 @@ daily cap) does not depend on which model answers.
 ## Decision
 
 Add `GeminiClient`. Provider choice is by key: `ANTHROPIC_API_KEY` if set (Claude stays the
-default), otherwise `GEMINI_API_KEY`. The model is `AGENT_GEMINI_MODEL`
-(default `gemini-flash-latest`, Google's alias for its current Flash model).
+default), otherwise `GEMINI_API_KEY`. The model is `AGENT_GEMINI_MODEL`, default
+`gemini-flash-lite-latest` (Google's alias for its current Flash-Lite model).
+
+Why Flash-Lite and not Flash: on 2026-12-17, with the owner's free-tier key, Flash
+(`gemini-3.8-flash`) answered a first question correctly but then returned "high demand" (503)
+and two 60 s timeouts, while Flash-Lite (`gemini-3.5-flash-lite`) answered in about 6 s and
+completed the full flow: lookup, prescription, and a ticket *proposal* that waited for approval.
+For a free demo, availability matters more than the quality gap. Set `AGENT_GEMINI_MODEL` to
+switch.
 
 How the formats map: system prompt → `systemInstruction`; tools (JSON Schema) →
 `functionDeclarations` with `parametersJsonSchema`; `functionCall` parts → `tool_use` blocks;
 `tool_result` blocks → `functionResponse` parts. Gemini's own reply parts are sent back
 unchanged, because newer models attach a "thought signature" to function calls and reject a
 history without it. The key goes in the `x-goog-api-key` header, never in the URL.
-429/500/503 are retried twice with backoff.
+429/500/503 are retried twice; on a 429 the adapter waits as long as Gemini's `RetryInfo` asks
+(at most 30 s), because the free tier has a low per-minute limit and each question takes 2–3
+model calls. A rate-limited user is told to wait a minute rather than that the model is down.
 
 ## Why this, and not the alternatives
 
@@ -51,7 +60,9 @@ provider it adds more than it saves. Keeping Claude only would leave a third of 
 - Good: the full demo runs at no cost; tests cover the translation with a fake Gemini server.
 - Bad: answer quality and tool-use reliability differ between models; the LLM evals
   (`make eval-llm`) were written for Claude and should be run against both.
-- Follow-up: run the evals with Gemini once a key is available.
+- Verified live (2026-12-17): a status question (1 tool call) and a two-turn ticket request
+  (prescription lookup + proposal, then rejected via the API) on `gemini-3.5-flash-lite`.
+- Follow-up: run the full LLM eval set (`make eval-llm`) against Gemini.
 
 ## References
 
