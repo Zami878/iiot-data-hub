@@ -3,12 +3,20 @@
 Event-time driven: a device's window closes when *its own readings* have advanced by `hop` since
 the last emitted window, not when this process's clock says so. The same input therefore always
 produces the same features, which keeps tests deterministic and replays correct.
+
+Clock jumps: if a device's readings suddenly come from more than one window *before* its newest
+reading, its clock was reset (a reboot that set the hardware clock to local time, an NTP
+correction). Waiting for event time to catch up could take hours, so the device starts over as
+if it were new: one window of warm-up instead of hours without features.
 """
 
+import logging
 from datetime import datetime, timedelta
 
 from iiot_common.features import SlidingWindow
 from iiot_common.messages import FeatureVector, ReadingBatch
+
+log = logging.getLogger("feature_service.engine")
 
 
 class FeatureEngine:
@@ -16,9 +24,25 @@ class FeatureEngine:
         self.window, self.hop, self.min_samples = window, hop, min_samples
         self._windows: dict[str, SlidingWindow] = {}
         self._last_emit: dict[str, datetime] = {}
+        self.clock_resets = 0
+
+    def _clock_went_back(self, batch: ReadingBatch) -> bool:
+        window = self._windows.get(batch.device_id)
+        if window is None or window.latest is None or not batch.readings:
+            return False
+        newest = max(r.ts for r in batch.readings)
+        return newest < window.latest - self.window
 
     def add(self, batch: ReadingBatch) -> FeatureVector | None:
         """Add one batch; return a feature vector if this device's next window is due."""
+        if self._clock_went_back(batch):
+            log.warning(
+                "device clock went back; restarting its window",
+                extra={"device_id": batch.device_id},
+            )
+            self.clock_resets += 1
+            del self._windows[batch.device_id]
+            self._last_emit.pop(batch.device_id, None)
         window = self._windows.setdefault(batch.device_id, SlidingWindow(self.window))
         window.add(batch.readings)
         end = window.latest
