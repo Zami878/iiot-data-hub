@@ -144,6 +144,7 @@ def create_app(settings: Settings) -> FastAPI:
             "batches": stats.batches,
             "rejected": stats.rejected,
             "clock_resets": engine.clock_resets,
+            "dropped_late": engine.dropped_late,
             "feature_vectors": stats.published,
             "devices": engine.devices(),
             "written": writer.written,

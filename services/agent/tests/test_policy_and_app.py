@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from agent.app import create_app
 from agent.config import Settings
+from agent.gemini import ModelUnavailableError
 from agent.loop import ToolSpec
 from agent.policy import (
     MAX_TOOL_RESULT_CHARS,
@@ -71,10 +72,25 @@ def test_daily_budget_survives_a_restart(tmp_path: Path) -> None:
     assert not restarted.allow()
 
 
-def test_unreadable_budget_file_starts_from_zero(tmp_path: Path) -> None:
+@pytest.mark.parametrize("content", ["not json", "null", "[]", '{"day": "2026-12-17"}'])
+def test_unreadable_budget_file_starts_from_zero(tmp_path: Path, content: str) -> None:
     path = tmp_path / "budget.json"
-    path.write_text("not json")
+    path.write_text(content)
     assert DailyBudget(1, path, today=lambda: "2026-12-17").allow()
+
+
+def test_budget_keeps_working_when_its_file_cannot_be_written(tmp_path: Path) -> None:
+    budget = DailyBudget(1, tmp_path / "missing-dir" / "budget.json", today=lambda: "2026-12-17")
+    assert budget.allow()  # counted in memory; the write failure is only logged
+    assert not budget.allow()
+
+
+def test_a_released_slot_can_be_used_again(tmp_path: Path) -> None:
+    path = tmp_path / "budget.json"
+    budget = DailyBudget(1, path, today=lambda: "2026-12-17")
+    assert budget.allow()
+    budget.release()  # the model call failed: nothing was billed
+    assert DailyBudget(1, path, today=lambda: "2026-12-17").allow()  # also after a restart
 
 
 class OneAnswerLLM:
@@ -148,6 +164,18 @@ def test_daily_cap(tmp_path: Path) -> None:
         assert "today" in response.json()["detail"]
         audit_lines = (tmp_path / "audit.jsonl").read_text().splitlines()
         assert json.loads(audit_lines[-1])["outcome"] == "daily_cap"
+
+
+class FailingLLM:
+    async def create(self, **kwargs: Any) -> Obj:
+        raise ModelUnavailableError("bad key", 400)
+
+
+def test_failed_model_calls_do_not_use_up_the_daily_cap(tmp_path: Path) -> None:
+    app = create_app(settings(tmp_path, max_chats_per_day=1), llm=FailingLLM(), tools=NoTools())
+    with TestClient(app) as c:
+        assert c.post("/chat", json={"message": "a"}).status_code == 502
+        assert c.post("/chat", json={"message": "b"}).status_code == 502  # not 429
 
 
 def test_without_api_key_the_assistant_says_it_is_not_configured(

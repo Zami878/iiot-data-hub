@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Response, status
 
@@ -18,6 +19,7 @@ from device_layer.adapters.base import Adapter
 from device_layer.adapters.modbus import ModbusAdapter
 from device_layer.adapters.mqtt import MqttAdapter
 from device_layer.adapters.opcua import OpcUaAdapter
+from device_layer.clock import ClockGuard
 from device_layer.config import Settings
 from device_layer.republisher import Republisher
 from iiot_common.reading import Reading
@@ -29,9 +31,13 @@ log = logging.getLogger("device_layer")
 
 
 async def consume(
-    adapter: Adapter, writer: BufferedWriter[Reading], republisher: Republisher
+    adapter: Adapter,
+    writer: BufferedWriter[Reading],
+    republisher: Republisher,
+    clock: ClockGuard,
 ) -> None:
-    async for batch in adapter.readings():
+    async for raw in adapter.readings():
+        batch = clock.correct(raw, datetime.now(UTC))  # devices whose clock runs ahead
         writer.add(batch)  # store everything (raw history)
         republisher.offer(batch)  # and feed the live analytics
 
@@ -56,6 +62,7 @@ def create_app(settings: Settings) -> FastAPI:
         settings.mqtt_username,
         settings.mqtt_password.get_secret_value(),
     )
+    clock = ClockGuard()
     republisher = Republisher(
         settings.mqtt_host,
         settings.mqtt_port,
@@ -73,7 +80,7 @@ def create_app(settings: Settings) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [
-            asyncio.create_task(consume(a, writer, republisher), name=f"consume-{a.name}")
+            asyncio.create_task(consume(a, writer, republisher, clock), name=f"consume-{a.name}")
             for a in adapters
         ]
         tasks.append(asyncio.create_task(republisher.run(), name="republish"))
@@ -117,6 +124,8 @@ def create_app(settings: Settings) -> FastAPI:
             "dropped": writer.dropped,
             "rejected": mqtt.rejected,
             "republished_batches": republisher.published,
+            "clock_corrected": clock.corrected,
+            "clock_skewed_devices": sorted(clock.skewed_devices),
             "republish_dropped": republisher.dropped,
             "modbus_poll_errors": modbus.poll_errors,
             "last_write_ok": writer.last_write_ok,
