@@ -146,3 +146,33 @@ def test_claude_is_preferred_and_gemini_is_the_fallback(
 
     assert provider(GEMINI_API_KEY="g") == "GeminiClient"
     assert provider(ANTHROPIC_API_KEY="sk-ant-x", GEMINI_API_KEY="g") == "ClaudeClient"
+
+
+def test_retry_waits_as_long_as_gemini_asks_within_a_cap() -> None:
+    def rate_limited(delay: str) -> httpx.Response:
+        return httpx.Response(
+            429,
+            json={
+                "error": {
+                    "message": "You exceeded your current quota",
+                    "details": [
+                        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay}
+                    ],
+                }
+            },
+        )
+
+    assert gemini.retry_after(rate_limited("17s"), fallback_s=2.0) == 17.0
+    assert gemini.retry_after(rate_limited("120s"), fallback_s=2.0) == gemini.MAX_RETRY_WAIT_S
+    assert gemini.retry_after(httpx.Response(503, text="overloaded"), fallback_s=2.0) == 2.0
+
+
+def test_error_message_is_readable_and_short() -> None:
+    response = httpx.Response(
+        429,
+        json={
+            "error": {"code": 429, "message": "You exceeded your current quota", "x": "y" * 5000}
+        },
+    )
+    assert gemini.error_message(response) == "You exceeded your current quota"
+    assert len(gemini.error_message(httpx.Response(500, text="z" * 5000))) <= 300

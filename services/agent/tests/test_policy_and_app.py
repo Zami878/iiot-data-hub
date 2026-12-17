@@ -178,6 +178,19 @@ def test_failed_model_calls_do_not_use_up_the_daily_cap(tmp_path: Path) -> None:
         assert c.post("/chat", json={"message": "b"}).status_code == 502  # not 429
 
 
+class RateLimitedLLM:
+    async def create(self, **kwargs: Any) -> Obj:
+        raise ModelUnavailableError("You exceeded your current quota", 429)
+
+
+def test_a_rate_limited_model_asks_the_user_to_wait(tmp_path: Path) -> None:
+    app = create_app(settings(tmp_path), llm=RateLimitedLLM(), tools=NoTools())
+    with TestClient(app) as c:
+        response = c.post("/chat", json={"message": "a"})
+        assert response.status_code == 429
+        assert "wait a minute" in response.json()["detail"]
+
+
 def test_without_api_key_the_assistant_says_it_is_not_configured(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

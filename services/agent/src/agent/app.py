@@ -165,6 +165,11 @@ def create_app(
             )
             budget.release()
             finish(f"model_error_{exc.status_code or 'unreachable'}")
+            if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+                raise HTTPException(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    "The language model is busy (rate limit). Please wait a minute and ask again.",
+                ) from exc
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "The language model is unavailable right now."
             ) from exc
