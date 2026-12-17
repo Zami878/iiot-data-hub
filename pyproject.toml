@@ -16,11 +16,27 @@ dev = [
     "ruff>=0.14",
     "types-pyyaml>=6.0",
 ]
+# Real-image vision models (ADR-018): PatchCore fitting and benchmarks on a laptop CPU.
+# Never installed in service images (they install one package with --no-dev).
+vision = [
+    "torch>=2.14",        # (BSD-3-Clause) CPU-only wheels, see [tool.uv.sources]
+    "torchvision>=0.29",  # (BSD-3-Clause) pretrained ImageNet backbones
+    "onnx>=1.19",         # (Apache-2.0) export the backbone for serving without PyTorch
+]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "vision"]
+
+[[tool.uv.index]]
+# CPU-only PyTorch: the default PyPI wheel bundles CUDA (several GB) we can't use without a GPU.
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
 iiot-common = { workspace = true }
 simulator = { workspace = true }
 device-layer = { workspace = true }
@@ -60,7 +76,7 @@ explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 # These ML libraries ship without type information; treat their APIs as untyped.
-module = ["shap", "shap.*", "joblib", "sklearn", "sklearn.*"]
+module = ["shap", "shap.*", "joblib", "sklearn", "sklearn.*", "torchvision", "torchvision.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

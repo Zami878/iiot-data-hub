@@ -80,6 +80,13 @@ train: ## Retrain the models from simulated episodes, e.g. make train VERSION=v2
 benchmark-cmapss: ## RUL benchmark on NASA C-MAPSS turbofan data (downloads 12 MB once)
 	uv run ml-cmapss
 
+benchmark-vision: ## PatchCore on real VisA circuit-board photos (downloads 1.9 GB once, CPU ~30 min)
+	scripts/fetch_visa.sh data/visa
+	uv run ml-patchcore visa
+
+benchmark-mvtec: ## PatchCore on MVTec AD screw/metal_nut/cable/transistor (download by hand: ADR-018)
+	uv run ml-patchcore mvtec --root data/mvtec
+
 eval-llm: ## LLM evals against the running stack (COSTS MONEY: calls Claude, ~6 questions)
 	uv run --env-file .env pytest -m llm_eval tests/llm_evals -v
 

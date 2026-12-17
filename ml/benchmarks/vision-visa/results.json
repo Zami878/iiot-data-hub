@@ -1,0 +1,58 @@
+[
+  {
+    "dataset": "visa",
+    "category": "pcb1",
+    "train_good": 814,
+    "threshold_good": 90,
+    "test_good": 100,
+    "test_defective": 100,
+    "image_auroc": 0.9653,
+    "pixel_auroc": 0.9936,
+    "defects_caught": 0.83,
+    "false_alarms": 0.05,
+    "fit_seconds": 749.2,
+    "ms_per_image_cpu": 121.1
+  },
+  {
+    "dataset": "visa",
+    "category": "pcb2",
+    "train_good": 811,
+    "threshold_good": 90,
+    "test_good": 100,
+    "test_defective": 100,
+    "image_auroc": 0.9562,
+    "pixel_auroc": 0.9626,
+    "defects_caught": 0.78,
+    "false_alarms": 0.01,
+    "fit_seconds": 705.5,
+    "ms_per_image_cpu": 137.0
+  },
+  {
+    "dataset": "visa",
+    "category": "pcb3",
+    "train_good": 815,
+    "threshold_good": 90,
+    "test_good": 101,
+    "test_defective": 100,
+    "image_auroc": 0.9573,
+    "pixel_auroc": 0.9758,
+    "defects_caught": 0.58,
+    "false_alarms": 0.0,
+    "fit_seconds": 742.1,
+    "ms_per_image_cpu": 111.8
+  },
+  {
+    "dataset": "visa",
+    "category": "pcb4",
+    "train_good": 814,
+    "threshold_good": 90,
+    "test_good": 101,
+    "test_defective": 100,
+    "image_auroc": 0.9959,
+    "pixel_auroc": 0.9548,
+    "defects_caught": 0.97,
+    "false_alarms": 0.0198,
+    "fit_seconds": 702.1,
+    "ms_per_image_cpu": 152.0
+  }
+]

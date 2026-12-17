@@ -21,7 +21,8 @@ in scope, what is a stretch goal, and what is out.
 | M4 | Prescriptions, mock CMMS, tickets with human approval | done (PR #7 merged) |
 | M5 | Vision quality check | done (PR #8 merged) |
 | M6 | Login and roles, threat model, runbooks, demo script | done (PR #9 merged) |
-| B1 | NASA C-MAPSS RUL benchmark | done on `feat/cmapss-benchmark` |
+| B1 | NASA C-MAPSS RUL benchmark | done (PR #10) |
+| B2 | Real-photo vision benchmark (PatchCore on VisA + MVTec) | done on `feat/real-vision` |
 
 ## What works (verified 2026-11-29 on the owner's machine)
 
@@ -101,6 +102,16 @@ in scope, what is a stretch goal, and what is out.
   test engines, mean of 3 seeds: RMSE 11.34 / 12.89 / 11.97 / 14.08 on FD001–FD004
   (`ml/benchmarks/cmapss/README.md`, with published results and caveats).
 - `make check`: 217 Python tests pass (7 new for the benchmark).
+
+## B2 verified (2026-11-30, owner's machine, CPU only)
+
+- ADR-018: own PatchCore (WideResNet-50, CPU). Threshold set on held-out good images only.
+- VisA circuit boards (CC BY 4.0), image AUROC 0.965 / 0.956 / 0.957 / 0.996 (mean 0.969);
+  at the fixed threshold 58–97 % of defects caught with 0–5 % false alarms.
+- MVTec AD (non-commercial, learning only): screw 0.913, metal nut 0.997, cable 0.992,
+  transistor 0.999 (paper: 0.970 / 1.000 / 0.994 / 1.000).
+- About 120–160 ms per image on the laptop CPU. The live vision-service still uses ADR-015
+  (synthetic); serving PatchCore via ONNX is the next step.
 
 ## Remaining (stretch goals from ADR-008, in order)
 
