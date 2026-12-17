@@ -1,0 +1,37 @@
+# Cloud override: `make up CLOUD=1` adds this on top of deploy/compose/compose.yaml.
+# Paths are relative to deploy/compose (the first file's folder).
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. 1-2-3-4.sslip.io}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../cloud/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates: keep, or Let's Encrypt rate limits apply on re-issue
+      - caddy-config:/config
+    deploy:
+      resources:
+        limits: { memory: 128M }
+
+  api-gateway:
+    environment:
+      API_COOKIE_SECURE: "true" # the session cookie is only sent over HTTPS
+
+  agent:
+    environment:
+      # A public demo pays per question: keep the daily cap low (ADR-019).
+      AGENT_MAX_CHATS_PER_DAY: ${AGENT_MAX_CHATS_PER_DAY:-50}
+
+volumes:
+  caddy-data:
+  caddy-config:

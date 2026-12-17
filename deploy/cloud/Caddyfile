@@ -1,0 +1,16 @@
+# Public entry point for a cloud server (docs/deploy-cloud.md).
+# Caddy gets and renews a Let's Encrypt certificate for SITE_ADDRESS on its own,
+# redirects HTTP to HTTPS, and forwards everything to the dashboard (nginx), which
+# already proxies /api to the gateway. Nothing else in the stack is reachable from outside.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy dashboard:8080
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
