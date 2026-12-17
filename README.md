@@ -163,6 +163,10 @@ symptom, why it happens, and how to fix it.
 
 The full presenter script is in [docs/demo.md](docs/demo.md).
 
+| Assistant (live answer, tools it used) | Maintenance (prescription, parts, tickets) | Quality (defect located) |
+|---|---|---|
+| ![Assistant](docs/design/screenshots/assistant-dark-desktop.png) | ![Maintenance](docs/design/screenshots/maintenance-light-desktop.png) | ![Quality](docs/design/screenshots/quality-light-desktop.png) |
+
 ## Results
 
 **Motor models, on held-out simulated run-to-failure episodes** ([model card](ml/models/v1/model_card.json)):
