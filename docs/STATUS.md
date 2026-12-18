@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ## What this is
 
@@ -23,7 +23,8 @@ in scope, what is a stretch goal, and what is out.
 | M6 | Login and roles, threat model, runbooks, demo script | done (PR #9 merged) |
 | B1 | NASA C-MAPSS RUL benchmark | done (PR #10) |
 | B2 | Real-photo vision benchmark (PatchCore on VisA + MVTec) | done (PR #11) |
-| S1 | Submission: clock-jump fix, daily chat cap, README, demo video | in progress (`fix/feature-clock-jump`) |
+| S1 | Submission: clock-jump fix, daily chat cap, README, demo video | done (PRs #12–#14, release v1.0.0) |
+| S2 | Alerts and Edge pages, HTTPS cloud hosting, neutral docs wording | done (PRs #15, #16) |
 
 ## What works (verified 2026-11-29 on the owner's machine)
 
@@ -126,6 +127,15 @@ in scope, what is a stretch goal, and what is out.
 - Assistant: daily cap on chats (`AGENT_MAX_CHATS_PER_DAY`, default 200), kept across restarts.
 - `make check`: 232 Python tests; `make ui-check`: 25; `make test-integration`: 21, all passing.
 - `make demo-video` records the demo from the live stack (captions, title cards, waits cut).
+
+## S2 verified (2026-12-17/18)
+
+- Live at https://172-198-164-178.sslip.io (Azure VM, `make up CLOUD=1`, Caddy with an automatic
+  Let's Encrypt certificate; see `docs/deploy-cloud.md`). The API answers 401 without sign-in.
+- The hosted assistant has a model configured (agent `/readyz`: `llm_configured: true`).
+- Dashboard: new Alerts page and Edge page (device and protocol health).
+- CI green on `main` after PR #16.
+- The v1.0.0 demo video was recorded before the Alerts and Edge pages existed.
 
 ## Remaining (stretch goals from ADR-008, in order)
 
