@@ -68,7 +68,8 @@ flowchart LR
 ```
 
 Each box is its own container (12 in total), and `make up` starts them all. Why each piece was
-chosen is written down in the [architecture decision records](docs/adr/README.md).
+chosen is written down in the [architecture decision records](docs/adr/README.md); the full
+[architecture reference](docs/architecture.md) covers ports, topics, APIs and failure behaviour.
 
 ## Run it on your machine
 
@@ -260,6 +261,9 @@ make eval-llm          # assistant evaluation questions (calls the API: costs a 
 
 ## Documentation
 
+**[Documentation hub](docs/README.md)**: everything, grouped by what you want to do.
+
+- [docs/architecture.md](docs/architecture.md): services, data flow, MQTT topics, REST API, assistant tools, trust boundaries
 - [docs/adr/](docs/adr/README.md): architecture decisions. Start with [ADR-008](docs/adr/008-prototype-scope.md), the scope.
 - [docs/security/threat-model.md](docs/security/threat-model.md): STRIDE threat model per trust boundary
 - [docs/runbooks/README.md](docs/runbooks/README.md): what to do when something goes wrong
