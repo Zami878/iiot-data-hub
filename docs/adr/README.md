@@ -20,6 +20,14 @@ except to change their status; a changed decision gets a new ADR that supersedes
 | [009](009-protocol-libraries.md) | pymodbus and asyncua for Modbus TCP and OPC UA | accepted | D4, D9 |
 | [010](010-ml-stack.md) | scikit-learn + LightGBM + SHAP, versioned model files | accepted | D8 |
 | [011](011-analytics-pipeline.md) | Analytics pipeline over MQTT: readings → features → predictions | accepted | refines 007 |
+| [012](012-frontend.md) | React + TypeScript + Vite, design tokens, hand-built SVG charts | accepted | D12 |
+| [013](013-llm-and-agent.md) | Claude via the Messages API, our own MCP server and agent loop | accepted | D11 |
+| [014](014-prescriptions-and-approval.md) | Rule-based prescriptions, a mock CMMS, human approval for every write | accepted | Phase 2–3 |
+| [015](015-vision.md) | Vision quality check on synthetic images, features + LightGBM | accepted | D10 |
+| [016](016-login-and-roles.md) | Login and roles in the API gateway (signed session cookie) | accepted | D7 |
+| [017](017-cmapss-benchmark.md) | Benchmark the RUL method on NASA C-MAPSS | accepted | ML validation |
+| [018](018-real-image-vision.md) | Real-photo defect detection with PatchCore (VisA, MVTec AD) | accepted | D10 |
+| [019](019-gemini-as-optional-model.md) | Gemini as an optional second model for the assistant | accepted | D11 |
 
 "Provisional" means the decision stands, but a named open question could overturn it
 cheaply; the ADR says what that question is.
