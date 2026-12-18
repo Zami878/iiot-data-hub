@@ -8,6 +8,10 @@ checks product quality.
 
 [![ci](https://github.com/Zami878/iiot-data-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Zami878/iiot-data-hub/actions/workflows/ci.yml)
 
+**See it running:** live demo at <https://172-198-164-178.sslip.io> (sign-in details are shared
+with reviewers directly) · [demo video](https://github.com/Zami878/iiot-data-hub/releases/tag/v1.0.0)
+(`iiot-data-hub-demo.mp4` on the v1.0.0 release).
+
 All plant data is **simulated** (no real machines are involved). The models were also checked on
 real public datasets: NASA C-MAPSS, VisA and MVTec AD (see [Results](#results)).
 
